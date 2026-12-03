@@ -21,4 +21,7 @@ android/.gradle/
 android/build/
 android/app/build/
 *.keystore
+*.apk
+*.aab
+*.idsig
 *.log

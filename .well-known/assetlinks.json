@@ -3,9 +3,9 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "com.koboi.hris.twa",
+      "package_name": "com.koboi.hris",
       "sha256_cert_fingerprints": [
-        "00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"
+        "AB:9E:5A:32:A1:CE:5F:2E:26:CE:4B:BE:63:C7:94:19:8F:3B:95:55:44:91:2C:A7:2B:54:21:5C:B8:9D:A2:5A"
       ]
     }
   }
