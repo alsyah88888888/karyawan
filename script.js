@@ -10,7 +10,7 @@ const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
 
 // Tambahkan IP baru ke dalam daftar (Array) agar lebih fleksibel
 const OFFICE_IPS = [
-  "103.108.130.46",
+  "103.108.130.40",
   "103.108.130.45",
   "103.108.130.44",
   "103.108.130.43",
