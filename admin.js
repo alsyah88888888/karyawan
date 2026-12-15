@@ -5176,7 +5176,7 @@ async function fetchLeaveRequests() {
         ` : (lv.status === "REJECTED" && lv.rejection_reason ? `<span style="font-size:0.78em; color:var(--text-muted);">Alasan: ${escapeHtml(lv.rejection_reason)}</span>` : "");
 
     const superAdminControls = isSuperAdmin ? `
-            <button class="btn btn-primary btn-small" style="background:#25d366; border:none; padding: 5px 7px;" onclick="kirimCutiKeWaAdmin('${lv.id}')" title="Kirim Surat Cuti ke WA +6281386175161">
+            <button class="btn btn-primary btn-small" style="background:#25d366; border:none; padding: 5px 7px;" onclick="kirimCutiKeWaAdmin('${lv.id}')" title="Kirim Surat Cuti + Lampiran ke 3 Nomor WA Pimpinan/HRD">
               <i data-lucide="message-circle" style="width:14px; height:14px;"></i>
             </button>
             <button class="btn btn-outline btn-small" style="padding: 5px 7px;" onclick="bukaModalEditLeave('${lv.id}')" title="Edit Pengajuan Cuti (Super Admin)">
@@ -5383,7 +5383,9 @@ async function kirimCutiKeWaAdmin(leaveId) {
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || out.error) throw new Error(out.error || `HTTP ${res.status}`);
-    showToast(`Surat pengajuan cuti berhasil dikirim otomatis dari server WA (+6285210186118) ke +${LEAVE_NOTIFY_WA_NUMBER}!`, "success");
+    const sentInfo = out.sentCount ? `${out.sentCount}/${out.totalTargets} nomor WA` : "WA Pimpinan/HRD";
+    const imgInfo = out.withImage ? " + gambar lampiran" : "";
+    showToast(`Surat pengajuan cuti${imgInfo} berhasil dikirim otomatis ke ${sentInfo}!`, "success");
   } catch (e) {
     console.error("Gagal mengirim lewat server WA otomatis:", e);
     showToast("Server WA (+6285210186118) belum terhubung/perlu update di VPS: " + (e.message || e), "error");

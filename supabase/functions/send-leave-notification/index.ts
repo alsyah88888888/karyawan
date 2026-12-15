@@ -18,7 +18,28 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const WA_GATEWAY_URL = Deno.env.get("WA_GATEWAY_URL") || "";
 const WA_GATEWAY_SECRET = Deno.env.get("WA_GATEWAY_SECRET") || "";
 const FONNTE_TOKEN = Deno.env.get("FONNTE_TOKEN") || "";
-const ADMIN_NOTIFY_PHONE = Deno.env.get("ADMIN_NOTIFY_PHONE") || "6281386175161";
+const ADMIN_NOTIFY_PHONE =
+  Deno.env.get("ADMIN_NOTIFY_PHONE") || "6281386175161,6285774444805,6285881803941";
+
+function parseRecipientList(raw: string): string[] {
+  const unique = new Set<string>();
+  for (const part of String(raw || "").split(/[,;\n]+/)) {
+    const digits = part.replace(/\D/g, "");
+    if (!digits) continue;
+    const normalized = digits.startsWith("0")
+      ? "62" + digits.slice(1)
+      : digits.startsWith("62")
+        ? digits
+        : "62" + digits;
+    if (normalized.length >= 10 && normalized.length <= 15) unique.add(normalized);
+  }
+  return Array.from(unique);
+}
+
+function isImagePath(path?: string | null): boolean {
+  if (!path) return false;
+  return /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(path.trim());
+}
 
 function getAdminLinkForCompany(perusahaan?: string | null) {
   const lower = (perusahaan || "").toLowerCase();
@@ -44,15 +65,18 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
-async function kirimViaGateway(target: string, message: string) {
+async function kirimViaGateway(target: string, message: string, imageUrl?: string) {
   if (!WA_GATEWAY_URL || !WA_GATEWAY_SECRET) {
     throw new Error("WA_GATEWAY_URL / WA_GATEWAY_SECRET belum dikonfigurasi");
   }
+  const payload: Record<string, string> = { target, message };
+  if (imageUrl) payload.imageUrl = imageUrl;
+
   const res = await fetch(`${WA_GATEWAY_URL}/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-gateway-secret": WA_GATEWAY_SECRET },
-    body: JSON.stringify({ target, message }),
-    signal: AbortSignal.timeout(15000),
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(25000),
   });
   const raw = await res.text();
   let j: Record<string, unknown> = {};
@@ -64,7 +88,7 @@ async function kirimViaGateway(target: string, message: string) {
   if (!res.ok || j?.error) throw new Error(String(j?.error || `HTTP ${res.status}`));
 }
 
-async function kirimViaFonnte(target: string, message: string) {
+async function kirimViaFonnte(target: string, message: string, imageUrl?: string) {
   if (!FONNTE_TOKEN) {
     throw new Error("FONNTE_TOKEN tidak tersedia");
   }
@@ -73,12 +97,13 @@ async function kirimViaFonnte(target: string, message: string) {
   form.set("target", normalized);
   form.set("message", message);
   form.set("countryCode", "62");
+  if (imageUrl) form.set("url", imageUrl);
 
   const res = await fetch("https://api.fonnte.com/send", {
     method: "POST",
     headers: { Authorization: FONNTE_TOKEN },
     body: form,
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(20000),
   });
   const raw = await res.text();
   let j: Record<string, unknown> = {};
@@ -92,18 +117,28 @@ async function kirimViaFonnte(target: string, message: string) {
   }
 }
 
-async function kirimWA(target: string, message: string): Promise<"wa-gateway" | "fonnte"> {
+async function kirimWA(target: string, message: string, imageUrl?: string): Promise<"wa-gateway" | "fonnte"> {
   let gwErrMsg = "";
   try {
-    await kirimViaGateway(target, message);
+    await kirimViaGateway(target, message, imageUrl);
     return "wa-gateway";
   } catch (err) {
     gwErrMsg = err instanceof Error ? err.message : String(err);
+    // Jika kirim beserta gambar gagal di wa-gateway, coba kirim teks saja sebelum fallback ke Fonnte
+    if (imageUrl) {
+      try {
+        console.warn("[send-leave-notification] Kirim dengan gambar gagal, retry teks via wa-gateway:", gwErrMsg);
+        await kirimViaGateway(target, message);
+        return "wa-gateway";
+      } catch (err2) {
+        gwErrMsg = err2 instanceof Error ? err2.message : String(err2);
+      }
+    }
     console.warn("[send-leave-notification] wa-gateway gagal, mencoba fallback Fonnte:", gwErrMsg);
   }
 
   try {
-    await kirimViaFonnte(target, message);
+    await kirimViaFonnte(target, message, imageUrl);
     return "fonnte";
   } catch (fonnteErr) {
     const fMsg = fonnteErr instanceof Error ? fonnteErr.message : String(fonnteErr);
@@ -187,9 +222,23 @@ Deno.serve(async (req) => {
     if (event === "new_request" || event === "resend_admin") {
       if (event === "new_request" && !isAuthorizedAdmin && !isOwner) return json({ error: "Tidak diizinkan" }, 403);
       if (event === "resend_admin" && !isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim ulang pengajuan cuti" }, 403);
-      if (!ADMIN_NOTIFY_PHONE) return json({ error: "ADMIN_NOTIFY_PHONE belum di-set" }, 500);
 
-      const attachmentNote = lv.attachment_url ? "Terlampir (lihat di Dashboard Admin)" : "-";
+      const recipients = parseRecipientList(ADMIN_NOTIFY_PHONE);
+      if (recipients.length === 0) return json({ error: "ADMIN_NOTIFY_PHONE belum di-set" }, 500);
+
+      let attachmentImageUrl: string | undefined = undefined;
+      let attachmentNote = "-";
+      if (lv.attachment_url) {
+        const { data: signed } = await supabase.storage
+          .from("leave-attachments")
+          .createSignedUrl(lv.attachment_url, 3600);
+        if (signed?.signedUrl && isImagePath(lv.attachment_url)) {
+          attachmentImageUrl = signed.signedUrl;
+          attachmentNote = "Terlampir pada pesan ini";
+        } else {
+          attachmentNote = "Terlampir (lihat di Dashboard Admin)";
+        }
+      }
 
       const durasi = calcCalendarDays(lv.start_date, lv.end_date);
       const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
@@ -233,8 +282,27 @@ Deno.serve(async (req) => {
         `--------------------------------\n` +
         `Dashboard HRIS: ${adminLink}`;
 
-      const provider = await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
-      return json({ ok: true, target: ADMIN_NOTIFY_PHONE, provider });
+      const results: Array<{ target: string; ok: boolean; provider?: string; error?: string }> = [];
+      for (const target of recipients) {
+        try {
+          const provider = await kirimWA(target, pesan, attachmentImageUrl);
+          results.push({ target, ok: true, provider });
+        } catch (err) {
+          results.push({ target, ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+
+      const sent = results.filter((r) => r.ok);
+      if (sent.length === 0) {
+        return json({ error: results.map((r) => `${r.target}: ${r.error}`).join(" ; ") }, 500);
+      }
+      return json({
+        ok: true,
+        sentCount: sent.length,
+        totalTargets: recipients.length,
+        withImage: Boolean(attachmentImageUrl),
+        results,
+      });
     } else {
       if (!isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim notifikasi keputusan" }, 403);
       if (!karyawan?.nomor_wa) return json({ error: "Karyawan tidak punya nomor WA" }, 400);
