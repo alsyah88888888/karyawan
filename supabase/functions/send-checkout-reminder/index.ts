@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
   // Hari Minggu / hari libur (lihat tabel holidays, migration 0013) - jangan
   // kirim reminder sama sekali, konsisten dengan hitungHariKerjaEfektif() di
   // admin.js yang juga menganggap kedua hari itu bukan hari kerja.
-  const hariWIB = new Date(`${tanggal}T00:00:00`).getUTCDay();
+  const hariWIB = new Date(`${tanggal}T00:00:00Z`).getUTCDay();
   if (hariWIB === 0) {
     return new Response(JSON.stringify({ tanggal, skip: true, alasan: "Hari Minggu" }), {
       headers: { "Content-Type": "application/json" },
@@ -137,10 +137,24 @@ Deno.serve(async (req) => {
           "x-gateway-secret": WA_GATEWAY_SECRET,
         },
         body: JSON.stringify({ target: k.nomor_wa, message: pesan }),
+        signal: AbortSignal.timeout(10000),
       });
-      const waJson = await waRes.json();
-      hasil.push({ nama: k.nama, status: !waRes.ok || waJson?.error ? "gagal" : "terkirim", detail: waJson });
+      const rawText = await waRes.text();
+      let waJson: Record<string, unknown> = {};
+      try {
+        waJson = JSON.parse(rawText);
+      } catch {
+        waJson = { error: `Non-JSON HTTP ${waRes.status}`, raw: rawText.slice(0, 150) };
+      }
+
+      if (!waRes.ok || waJson?.error) {
+        await supabase.from("reminder_log").delete().eq("nama", k.nama).eq("tanggal", tanggal).eq("jenis", "pulang");
+        hasil.push({ nama: k.nama, status: "gagal", detail: waJson });
+      } else {
+        hasil.push({ nama: k.nama, status: "terkirim", detail: waJson });
+      }
     } catch (e) {
+      await supabase.from("reminder_log").delete().eq("nama", k.nama).eq("tanggal", tanggal).eq("jenis", "pulang");
       hasil.push({ nama: k.nama, status: "error", detail: e instanceof Error ? e.message : String(e) });
     }
   }

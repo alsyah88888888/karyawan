@@ -41,33 +41,54 @@ Deno.serve(async (req) => {
 
   try {
     const { prompt } = await req.json();
-    if (!prompt) {
+    if (!prompt || typeof prompt !== "string" || !prompt.trim()) {
       return new Response(JSON.stringify({ error: "prompt wajib diisi" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (prompt.length > 24000) {
+      return new Response(JSON.stringify({ error: "prompt terlalu panjang (maksimal 24.000 karakter)" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${GEMINI_API_KEY}`,
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_API_KEY,
+        },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: AbortSignal.timeout(30000),
       }
     );
 
+    const rawText = await response.text();
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return new Response(JSON.stringify({ error: `Google API non-JSON response (HTTP ${response.status})` }), {
+        status: 502,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (!response.ok) {
-      const errorData = await response.json();
-      const detail = errorData?.error?.message || "Unknown Error";
+      const errObj = parsed?.error as { message?: string } | undefined;
+      const detail = errObj?.message || `HTTP ${response.status}`;
       return new Response(JSON.stringify({ error: `Google API Error: ${detail}` }), {
         status: 502,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const result = await response.json();
-    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const candidates = parsed?.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined;
+    const text = candidates?.[0]?.content?.parts?.[0]?.text || "";
 
     return new Response(JSON.stringify({ text }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

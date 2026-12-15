@@ -1,5 +1,5 @@
-const CACHE_NAME = 'koboi-hris-v6'; // Naikkan versi ke v6 (Bebas Absen Pulang di luar WiFi)
-const urlsToCache = [
+const CACHE_NAME = 'koboi-hris-v7'; // Full-stack audit fix: ignoreSearch, Supabase SDK cache, bypass POST/API
+const LOCAL_ASSETS = [
   './',
   './index.html',
   './employee.html',
@@ -8,33 +8,65 @@ const urlsToCache = [
   './script.js',
   './employee.js',
   './logokoboi.png',
-  'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&display=swap',
+  './manifest.json'
+];
+const EXTERNAL_ASSETS = [
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
   'https://unpkg.com/lucide@latest'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
-  );
-});
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
-        cacheNames.filter(name => name !== CACHE_NAME).map(name => caches.delete(name))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(LOCAL_ASSETS);
+      // Precache aset CDN satu per satu agar kegagalan 1 CDN tidak membatalkan instalasi SW
+      await Promise.all(
+        EXTERNAL_ASSETS.map((url) =>
+          cache.add(url).catch((err) => console.warn('[SW] Gagal precache CDN:', url, err))
+        )
       );
     })
   );
 });
 
-// STRATEGI: Network First (Coba internet dulu, baru cache)
-// Agar setiap ada update IP di script.js, HP langsung tahu.
-self.addEventListener('fetch', event => {
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+// STRATEGI: Network First untuk GET aset lokal & CDN, bypass penuh untuk POST/API Supabase/ipify
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // Jangan pernah cache panggilan API dinamis (Supabase REST/Functions/Storage, ipify)
+  if (
+    url.hostname.endsWith('.supabase.co') ||
+    url.hostname === 'api.ipify.org' ||
+    url.pathname.startsWith('/functions/')
+  ) {
+    return;
+  }
+
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
-    })
+    fetch(req)
+      .then((networkRes) => {
+        if (networkRes && networkRes.ok && (url.origin === self.location.origin || EXTERNAL_ASSETS.includes(req.url))) {
+          const clone = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+        }
+        return networkRes;
+      })
+      .catch(() =>
+        // ignoreSearch: true agar script.js?v=... & style.css?v=... cocok dengan cache offline
+        caches.match(req, { ignoreSearch: true })
+      )
   );
 });

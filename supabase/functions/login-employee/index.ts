@@ -42,8 +42,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const { nik, pin } = await req.json();
+    const body = await req.json();
+    const nik = typeof body?.nik === "string" ? body.nik.trim() : "";
+    const pin = typeof body?.pin === "string" || typeof body?.pin === "number" ? String(body.pin).trim() : "";
     if (!nik || !pin) return json({ error: "NIK dan PIN wajib diisi" }, 400);
+    if (nik.length > 100 || pin.length > 72) {
+      return json({ error: "Format NIK atau PIN tidak valid" }, 400);
+    }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 

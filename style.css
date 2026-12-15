@@ -478,3 +478,22 @@ header p {
   margin-right: 8px;
   vertical-align: middle;
 }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(30px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+#namaSelect option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+input, textarea, select, .modal-input {
+  user-select: text;
+  -webkit-user-select: text;
+}

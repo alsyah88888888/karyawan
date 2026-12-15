@@ -1,15 +1,11 @@
 // Gateway WhatsApp self-hosted (Baileys) untuk HRIS KOBOI.
-// Menggantikan Fonnte: gratis selamanya, tanpa batasan attachment/watermark,
-// karena login pakai akun WhatsApp sendiri via QR code (bukan API pihak ketiga).
-//
-// Cara pakai singkat (detail lengkap ada di panduan deploy):
-//   1. npm install
-//   2. cp .env.example .env, lalu isi GATEWAY_SECRET dengan string acak sendiri
-//   3. npm start -> scan QR yang muncul di terminal pakai WhatsApp di HP
-//   4. Endpoint POST /send siap dipanggil dari Edge Function Supabase
+// Hardened: timing-safe auth, validasi URL media anti-SSRF, validasi nomor WA,
+// anti-race reconnect mutex dengan exponential backoff, antrean kirim serial,
+// dan bind default ke 127.0.0.1.
 
 require("dotenv").config();
 
+const crypto = require("crypto");
 const express = require("express");
 const pino = require("pino");
 const qrcodeTerminal = require("qrcode-terminal");
@@ -20,11 +16,17 @@ const {
   fetchLatestBaileysVersion,
 } = require("@whiskeysockets/baileys");
 
-const PORT = process.env.PORT || 5501;
+const PORT = Number(process.env.PORT || 5501);
+const HOST = process.env.HOST || "127.0.0.1";
 const GATEWAY_SECRET = process.env.GATEWAY_SECRET;
+const ALLOWED_MEDIA_PREFIX =
+  process.env.ALLOWED_MEDIA_PREFIX ||
+  "https://ulmwpmzcaiuyubgehptt.supabase.co/storage/v1/object/";
 
 if (!GATEWAY_SECRET) {
-  console.error("GATEWAY_SECRET belum diisi di .env. Isi dengan string acak (mis. hasil `openssl rand -hex 24`).");
+  console.error(
+    "GATEWAY_SECRET belum diisi di .env. Isi dengan string acak (mis. hasil `openssl rand -hex 24`)."
+  );
   process.exit(1);
 }
 
@@ -32,52 +34,142 @@ const logger = pino({ level: "warn" });
 
 let sock = null;
 let isReady = false;
+let isStarting = false;
+let reconnectTimer = null;
+let reconnectAttempt = 0;
+
+function timingSafeEquals(a, b) {
+  const hashA = crypto.createHash("sha256").update(String(a || "")).digest();
+  const hashB = crypto.createHash("sha256").update(String(b || "")).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function isAllowedMediaUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl));
+    if (parsed.protocol !== "https:") return false;
+    return parsed.href.startsWith(ALLOWED_MEDIA_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+function normalizePhoneToJid(target) {
+  let digits = String(target || "").replace(/\D/g, "");
+  if (!digits) return null;
+
+  // Perbaiki salah ketik umum Indonesia: "6208..." -> "628..."
+  if (digits.startsWith("620")) {
+    digits = "62" + digits.slice(3);
+  } else if (digits.startsWith("0")) {
+    digits = "62" + digits.slice(1);
+  } else if (!digits.startsWith("62") && digits.length >= 9 && digits.length <= 13 && digits.startsWith("8")) {
+    digits = "62" + digits;
+  }
+
+  // Panjang nomor internasional E.164 valid: 10–15 digit
+  if (digits.length < 10 || digits.length > 15) return null;
+  return { normalized: digits, jid: `${digits}@s.whatsapp.net` };
+}
+
+function scheduleReconnect(reason) {
+  if (reconnectTimer) return;
+  reconnectAttempt++;
+  const baseDelay = Math.min(60000, 3000 * Math.pow(2, Math.min(reconnectAttempt - 1, 4)));
+  const jitter = Math.floor(Math.random() * 1500);
+  const delayMs = baseDelay + jitter;
+  console.warn(`[wa-gateway] Reconnect dijadwalkan dalam ${delayMs}ms (attempt #${reconnectAttempt}, reason: ${reason})`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    startSock().catch((err) => {
+      console.error("[wa-gateway] Gagal reconnect Baileys:", err);
+      scheduleReconnect("start_error");
+    });
+  }, delayMs);
+}
 
 async function startSock() {
-  const { state, saveCreds } = await useMultiFileAuthState("./auth_session");
-  const { version } = await fetchLatestBaileysVersion();
+  if (isStarting) return;
+  isStarting = true;
 
-  sock = makeWASocket({
-    version,
-    auth: state,
-    logger,
-    printQRInTerminal: false, // kita cetak sendiri di bawah supaya lebih jelas
-  });
-
-  sock.ev.on("creds.update", saveCreds);
-
-  sock.ev.on("connection.update", (update) => {
-    const { connection, lastDisconnect, qr } = update;
-
-    if (qr) {
-      console.log("\n=== SCAN QR INI DENGAN WHATSAPP DI HP (Linked Devices) ===\n");
-      qrcodeTerminal.generate(qr, { small: true });
+  try {
+    // Bersihkan listener soket lama sebelum membuka soket baru (cegah korupsi auth_session)
+    if (sock) {
+      try {
+        sock.ev.removeAllListeners("creds.update");
+        sock.ev.removeAllListeners("connection.update");
+        sock.end(new Error("Reconnecting socket"));
+      } catch (_) {}
+      sock = null;
     }
 
-    if (connection === "open") {
-      isReady = true;
-      console.log("[wa-gateway] Terhubung ke WhatsApp. Siap menerima request /send.");
-    }
+    const { state, saveCreds } = await useMultiFileAuthState("./auth_session");
+    const { version } = await fetchLatestBaileysVersion();
 
-    if (connection === "close") {
-      isReady = false;
-      const statusCode = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-      console.warn("[wa-gateway] Koneksi terputus.", { statusCode, shouldReconnect });
+    const currentSock = makeWASocket({
+      version,
+      auth: state,
+      logger,
+      printQRInTerminal: false,
+    });
+    sock = currentSock;
 
-      if (shouldReconnect) {
-        setTimeout(startSock, 3000);
-      } else {
-        console.error("[wa-gateway] Logged out. Hapus folder auth_session/ lalu restart & scan QR ulang.");
+    currentSock.ev.on("creds.update", saveCreds);
+
+    currentSock.ev.on("connection.update", (update) => {
+      // Abaikan event dari soket lama yang sudah diganti
+      if (sock !== currentSock) return;
+
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr) {
+        console.log("\n=== SCAN QR INI DENGAN WHATSAPP DI HP (Linked Devices) ===\n");
+        qrcodeTerminal.generate(qr, { small: true });
       }
-    }
-  });
+
+      if (connection === "open") {
+        isReady = true;
+        reconnectAttempt = 0;
+        console.log("[wa-gateway] Terhubung ke WhatsApp. Siap menerima request /send.");
+      }
+
+      if (connection === "close") {
+        isReady = false;
+        const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const isLoggedOut = statusCode === DisconnectReason.loggedOut;
+        const isReplaced = statusCode === DisconnectReason.connectionReplaced;
+        console.warn("[wa-gateway] Koneksi terputus.", { statusCode, isLoggedOut, isReplaced });
+
+        if (isLoggedOut) {
+          console.error("[wa-gateway] Logged out. Hapus folder auth_session/ lalu restart & scan QR ulang.");
+        } else if (isReplaced) {
+          console.error("[wa-gateway] Sesi digantikan oleh proses lain (440). Hentikan proses duplikat lalu restart.");
+        } else {
+          scheduleReconnect(String(statusCode || "unknown"));
+        }
+      }
+    });
+  } finally {
+    isStarting = false;
+  }
 }
 
 startSock().catch((err) => {
   console.error("[wa-gateway] Gagal start koneksi WhatsApp:", err);
-  process.exit(1);
+  scheduleReconnect("initial_start_error");
 });
+
+// Antrean kirim serial dengan jeda kecil anti-spam / anti-ban WhatsApp
+let sendChain = Promise.resolve();
+function enqueueSend(taskFn) {
+  const next = sendChain.then(async () => {
+    const result = await taskFn();
+    await new Promise((r) => setTimeout(r, 700 + Math.floor(Math.random() * 500)));
+    return result;
+  });
+  sendChain = next.catch(() => {});
+  return next;
+}
 
 // --- HTTP API ---
 
@@ -85,7 +177,8 @@ const app = express();
 app.use(express.json({ limit: "2mb" }));
 
 function checkAuth(req, res, next) {
-  if (req.header("x-gateway-secret") !== GATEWAY_SECRET) {
+  const provided = req.header("x-gateway-secret");
+  if (!provided || !timingSafeEquals(provided, GATEWAY_SECRET)) {
     return res.status(401).json({ error: "Unauthorized" });
   }
   next();
@@ -102,27 +195,53 @@ app.post("/send", checkAuth, async (req, res) => {
   }
 
   const { target, message, imageUrl } = req.body || {};
-  if (!target || !message) {
+  if (!target || !message || typeof message !== "string") {
     return res.status(400).json({ error: "target dan message wajib diisi" });
   }
 
-  const digits = String(target).replace(/\D/g, "");
-  const normalized = digits.startsWith("0") ? "62" + digits.slice(1) : digits.startsWith("62") ? digits : "62" + digits;
-  const jid = `${normalized}@s.whatsapp.net`;
+  const parsedTarget = normalizePhoneToJid(target);
+  if (!parsedTarget) {
+    return res.status(400).json({ error: "Format nomor WhatsApp target tidak valid" });
+  }
+
+  if (imageUrl !== undefined && imageUrl !== null && imageUrl !== "") {
+    if (typeof imageUrl !== "string" || !isAllowedMediaUrl(imageUrl)) {
+      return res.status(400).json({ error: "imageUrl ditolak: wajib HTTPS dari storage resmi" });
+    }
+  }
 
   try {
-    if (imageUrl) {
-      await sock.sendMessage(jid, { image: { url: imageUrl }, caption: message });
-    } else {
-      await sock.sendMessage(jid, { text: message });
-    }
-    res.json({ ok: true, target: normalized });
+    await enqueueSend(async () => {
+      if (!isReady || !sock) {
+        throw new Error("WhatsApp terputus saat pesan dalam antrean");
+      }
+      if (imageUrl) {
+        await sock.sendMessage(parsedTarget.jid, { image: { url: imageUrl }, caption: message });
+      } else {
+        await sock.sendMessage(parsedTarget.jid, { text: message });
+      }
+    });
+    res.json({ ok: true, target: parsedTarget.normalized });
   } catch (err) {
     console.error("[wa-gateway] Gagal kirim:", err);
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`[wa-gateway] HTTP server jalan di port ${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`[wa-gateway] HTTP server jalan di http://${HOST}:${PORT}`);
 });
+
+function gracefulShutdown(signal) {
+  console.log(`[wa-gateway] Menerima ${signal}, menutup server...`);
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  server.close(() => {
+    try {
+      if (sock) sock.end(new Error("Server shutdown"));
+    } catch (_) {}
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));

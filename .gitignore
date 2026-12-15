@@ -25,3 +25,11 @@ android/app/build/
 *.aab
 *.idsig
 *.log
+
+# Supabase CLI temp metadata & sensitive employee PII / scratch mutation scripts
+supabase/.temp/
+scripts/scratch/
+scripts/debug_abdurrokhman.js
+docs/reports/karyawan_data.json
+docs/reports/Data Karyawan.xlsx
+docs/reports/Payroll_Report_*.xlsx

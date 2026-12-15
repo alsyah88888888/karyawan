@@ -528,7 +528,7 @@ tr:hover { background: #fbfcfe; }
 
 @media (min-width: 769px) and (max-width: 1024px) {
     .sidebar { width: 80px; padding: 2rem 0.5rem; }
-    .brand h1, .nav-link span, .sidebar-footer span { display: none; }
+    .brand h1, #sidebarCompanyBadge, .nav-link span, .sidebar-footer span { display: none !important; }
     .brand { justify-content: center; }
     .nav-link { justify-content: center; padding: 1rem; }
     .main-content { margin-left: 80px; }
@@ -703,8 +703,7 @@ tr:hover { background: #fbfcfe; }
         border: none;
     }
     .filter-bar .input-date { width: 100%; min-width: 0; padding: 12px; }
-    .filter-bar span { display: none; } /* Hide the '-' text between dates */
-    .filter-bar i { display: none; } /* Hide filter icon to save space */
+    .filter-bar > span { display: none; } /* Hanya sembunyikan pemisah '-', bukan teks dalam tombol */
     .filter-bar .btn { width: 100%; }
     
     table { width: 100%; min-width: 650px; } 
@@ -775,9 +774,16 @@ tr:hover { background: #fbfcfe; }
 /* CHART STYLING */
 .stats-visuals {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
     gap: 1.5rem;
     margin-bottom: 2.5rem;
+}
+@media (max-width: 768px) {
+    .stats-visuals {
+        grid-template-columns: 1fr;
+        gap: 15px;
+        margin-bottom: 15px;
+    }
 }
 
 .chart-card {
@@ -1067,13 +1073,16 @@ tr:hover { background: #fbfcfe; }
 
 /* Segmented Pill Group for Date Presets */
 .exp-preset-group {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     background: #f1f5f9;
     padding: 5px;
     border-radius: 14px;
     border: 1px solid #e2e8f0;
+}
+.exp-preset-group .exp-preset-btn {
+    flex: 1 1 auto;
 }
 .exp-preset-btn {
     display: flex;

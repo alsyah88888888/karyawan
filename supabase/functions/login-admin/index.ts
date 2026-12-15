@@ -40,8 +40,13 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const { username, password } = await req.json();
+    const body = await req.json();
+    const username = typeof body?.username === "string" ? body.username.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
     if (!username || !password) return json({ error: "Username dan password wajib diisi" }, 400);
+    if (username.length > 100 || password.length > 72) {
+      return json({ error: "Format username atau password tidak valid" }, 400);
+    }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 

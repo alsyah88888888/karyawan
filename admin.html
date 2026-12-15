@@ -1012,7 +1012,7 @@
         <div class="modal-content" style="max-width: 450px;">
             <header class="modal-header">
                 <h3>Edit Log Absensi</h3>
-                <button type="button" class="modal-close-btn" onclick="closeEditModal()" title="Tutup"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+                <button type="button" class="modal-close-btn" onclick="hideEditModal()" title="Tutup"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
             </header>
             <div class="modal-body">
                 <input type="hidden" id="editLogId">
@@ -1253,50 +1253,50 @@
                     </div>
                     <div class="excel-sheet-grid">
                         <!-- TILE 1 -->
-                        <label class="excel-sheet-card selected" id="cardSheetSummary" onclick="toggleSheetCard('chkSheetSummary', 'cardSheetSummary')">
+                        <label class="excel-sheet-card selected" id="cardSheetSummary">
                             <div class="excel-sheet-header">
                                 <span class="excel-sheet-badge" style="background: #dcfce7; color: #15803d;">Sheet 1</span>
-                                <input type="checkbox" id="chkSheetSummary" class="excel-sheet-checkbox" checked onclick="event.stopPropagation(); syncSheetCard('chkSheetSummary', 'cardSheetSummary');">
+                                <input type="checkbox" id="chkSheetSummary" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetSummary', 'cardSheetSummary')">
                             </div>
                             <div class="excel-sheet-title">Rekap Payroll & THP</div>
                             <div class="excel-sheet-desc">Hari hadir, lembur, uang HKE, insentif & Gaji Bersih (THP).</div>
                         </label>
 
                         <!-- TILE 2 -->
-                        <label class="excel-sheet-card selected" id="cardSheetLogs" onclick="toggleSheetCard('chkSheetLogs', 'cardSheetLogs')">
+                        <label class="excel-sheet-card selected" id="cardSheetLogs">
                             <div class="excel-sheet-header">
                                 <span class="excel-sheet-badge" style="background: #e0f2fe; color: #0369a1;">Sheet 2</span>
-                                <input type="checkbox" id="chkSheetLogs" class="excel-sheet-checkbox" checked onclick="event.stopPropagation(); syncSheetCard('chkSheetLogs', 'cardSheetLogs');">
+                                <input type="checkbox" id="chkSheetLogs" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetLogs', 'cardSheetLogs')">
                             </div>
                             <div class="excel-sheet-title">Detail Log Absensi</div>
                             <div class="excel-sheet-desc">Waktu scan riil, status (Masuk/Pulang/Dinas), terlambat, GPS & catatan.</div>
                         </label>
 
                         <!-- TILE 3 -->
-                        <label class="excel-sheet-card selected" id="cardSheetMonthly" onclick="toggleSheetCard('chkSheetMonthly', 'cardSheetMonthly')">
+                        <label class="excel-sheet-card selected" id="cardSheetMonthly">
                             <div class="excel-sheet-header">
                                 <span class="excel-sheet-badge" style="background: #e0e7ff; color: #4338ca;">Sheet 3</span>
-                                <input type="checkbox" id="chkSheetMonthly" class="excel-sheet-checkbox" checked onclick="event.stopPropagation(); syncSheetCard('chkSheetMonthly', 'cardSheetMonthly');">
+                                <input type="checkbox" id="chkSheetMonthly" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetMonthly', 'cardSheetMonthly')">
                             </div>
                             <div class="excel-sheet-title">Breakdown Per-Bulan</div>
                             <div class="excel-sheet-desc">Tren kehadiran & payroll Januari s/d bulan sekarang.</div>
                         </label>
 
                         <!-- TILE 4 -->
-                        <label class="excel-sheet-card selected" id="cardSheetTimesheet" onclick="toggleSheetCard('chkSheetTimesheet', 'cardSheetTimesheet')">
+                        <label class="excel-sheet-card selected" id="cardSheetTimesheet">
                             <div class="excel-sheet-header">
                                 <span class="excel-sheet-badge" style="background: #fef3c7; color: #b45309;">Sheet 4</span>
-                                <input type="checkbox" id="chkSheetTimesheet" class="excel-sheet-checkbox" checked onclick="event.stopPropagation(); syncSheetCard('chkSheetTimesheet', 'cardSheetTimesheet');">
+                                <input type="checkbox" id="chkSheetTimesheet" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetTimesheet', 'cardSheetTimesheet')">
                             </div>
                             <div class="excel-sheet-title">Matriks Timesheet</div>
                             <div class="excel-sheet-desc">Matriks kehadiran harian karyawan tanggal 1 s/d 31.</div>
                         </label>
 
                         <!-- TILE 5: DETAIL KETIDAKHADIRAN -->
-                        <label class="excel-sheet-card selected" id="cardSheetAbsence" onclick="toggleSheetCard('chkSheetAbsence', 'cardSheetAbsence')" style="grid-column: 1 / -1;">
+                        <label class="excel-sheet-card selected" id="cardSheetAbsence" style="grid-column: 1 / -1;">
                             <div class="excel-sheet-header">
                                 <span class="excel-sheet-badge" style="background: #fee2e2; color: #b91c1c;">Sheet 5 (Khusus)</span>
-                                <input type="checkbox" id="chkSheetAbsence" class="excel-sheet-checkbox" checked onclick="event.stopPropagation(); syncSheetCard('chkSheetAbsence', 'cardSheetAbsence');">
+                                <input type="checkbox" id="chkSheetAbsence" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetAbsence', 'cardSheetAbsence')">
                             </div>
                             <div class="excel-sheet-title" style="color: #991b1b;">Detail Ketidakhadiran (Daftar Tidak Masuk)</div>
                             <div class="excel-sheet-desc">Rincian per tanggal dan alasan untuk karyawan yang tidak hadir (Alpha, Izin, Sakit, Cuti).</div>

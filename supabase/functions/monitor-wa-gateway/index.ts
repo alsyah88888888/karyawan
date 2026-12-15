@@ -25,16 +25,29 @@ const CRON_SECRET = Deno.env.get("CRON_SECRET")!;
 
 const ALERT_COOLDOWN_HOURS = 3;
 
-async function kirimAlertFonnte(pesan: string) {
-  const form = new URLSearchParams();
-  form.set("target", ALERT_PHONE);
-  form.set("message", pesan);
-  form.set("countryCode", "62");
-  await fetch("https://api.fonnte.com/send", {
-    method: "POST",
-    headers: { Authorization: FONNTE_TOKEN },
-    body: form,
-  });
+async function kirimAlertFonnte(pesan: string): Promise<boolean> {
+  try {
+    const form = new URLSearchParams();
+    form.set("target", ALERT_PHONE);
+    form.set("message", pesan);
+    form.set("countryCode", "62");
+    const res = await fetch("https://api.fonnte.com/send", {
+      method: "POST",
+      headers: { Authorization: FONNTE_TOKEN },
+      body: form,
+      signal: AbortSignal.timeout(10000),
+    });
+    const raw = await res.text();
+    let json: Record<string, unknown> = {};
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    return res.ok && json?.status !== false;
+  } catch {
+    return false;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -48,9 +61,15 @@ Deno.serve(async (req) => {
   let errorDetail = "";
   try {
     const res = await fetch(`${WA_GATEWAY_URL}/health`, { signal: AbortSignal.timeout(10000) });
-    const json = await res.json();
-    ready = json?.ready === true;
-    if (!ready) errorDetail = "wa-gateway merespons tapi sesi WhatsApp belum siap (ready:false)";
+    const raw = await res.text();
+    let json: Record<string, unknown> = {};
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      errorDetail = `wa-gateway merespons non-JSON (HTTP ${res.status})`;
+    }
+    ready = res.ok && json?.ready === true;
+    if (!ready && !errorDetail) errorDetail = "wa-gateway merespons tapi sesi WhatsApp belum siap (ready:false)";
   } catch (e) {
     errorDetail = e instanceof Error ? e.message : String(e);
   }
@@ -65,10 +84,12 @@ Deno.serve(async (req) => {
       .gte("sent_at", cooldownSejak);
 
     if ((count || 0) === 0) {
-      await kirimAlertFonnte(
+      const sentOk = await kirimAlertFonnte(
         `⚠️ *PERINGATAN SISTEM*\n\nwa-gateway (WhatsApp otomatis untuk slip gaji & reminder presensi) sedang BERMASALAH.\n\nDetail: ${errorDetail}\n\nMohon cek VPS: pm2 logs wa-gateway. Kemungkinan perlu scan ulang QR (sesi WhatsApp ter-logout).\n\n_Pesan otomatis - HRIS KOBOI Monitoring_`
       );
-      await supabase.from("wa_gateway_alerts").insert({});
+      if (sentOk) {
+        await supabase.from("wa_gateway_alerts").insert({});
+      }
     }
   }
 

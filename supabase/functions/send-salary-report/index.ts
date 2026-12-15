@@ -16,8 +16,11 @@
 // Secret : supabase secrets set WA_GATEWAY_URL=https://wa.domainanda.com
 //          supabase secrets set WA_GATEWAY_SECRET=xxxxxxxxxxxx
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAdmin } from "../_shared/verifyAdmin.ts";
 
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const WA_GATEWAY_URL = Deno.env.get("WA_GATEWAY_URL")!;
 const WA_GATEWAY_SECRET = Deno.env.get("WA_GATEWAY_SECRET")!;
 
@@ -29,6 +32,20 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+
+function isAllowedStorageImageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    const expected = new URL(SUPABASE_URL);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === expected.hostname &&
+      parsed.pathname.startsWith("/storage/v1/object/")
+    );
+  } catch {
+    return false;
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -51,9 +68,50 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { nama, nomor_wa, imageUrl, periode, totalThp } = await req.json();
+    const { employeeId, nama, nomor_wa, imageUrl, periode, totalThp } = await req.json();
 
-    if (!nomor_wa || !imageUrl) {
+    if (!imageUrl || typeof imageUrl !== "string" || !isAllowedStorageImageUrl(imageUrl)) {
+      return new Response(
+        JSON.stringify({ error: "imageUrl tidak valid atau bukan berasal dari Supabase Storage resmi" }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    let targetNama = String(nama || "");
+    let targetWa = String(nomor_wa || "");
+
+    // Validasi lintas perusahaan & ambil nomor WA dari database bila employeeId tersedia
+    const companyAccess = String(auth.claims.company_access || "ALL");
+    const isSuperAdmin = auth.claims.app_role === "super_admin";
+
+    if (employeeId != null) {
+      const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+      const { data: emp, error: empErr } = await supabase
+        .from("karyawan")
+        .select("id, nama, nomor_wa, perusahaan")
+        .eq("id", employeeId)
+        .maybeSingle();
+
+      if (empErr || !emp) {
+        return new Response(
+          JSON.stringify({ error: "Karyawan tidak ditemukan" }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const empComp = (emp.perusahaan || "PT. Kola Borasi Indonesia").trim().toLowerCase();
+      if (!isSuperAdmin && companyAccess !== "ALL" && empComp !== companyAccess.trim().toLowerCase()) {
+        return new Response(
+          JSON.stringify({ error: "Anda tidak memiliki akses ke perusahaan karyawan ini" }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      targetNama = emp.nama || targetNama;
+      targetWa = emp.nomor_wa || targetWa;
+    }
+
+    if (!targetWa) {
       return new Response(
         JSON.stringify({ error: "nomor_wa dan imageUrl wajib diisi" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -61,8 +119,8 @@ Deno.serve(async (req) => {
     }
 
     const pesan =
-      `Halo *${nama}*,\n\n` +
-      `Berikut *Slip Gaji Digital* Anda untuk periode *${periode}*.\n` +
+      `Halo *${targetNama}*,\n\n` +
+      `Berikut *Slip Gaji Digital* Anda untuk periode *${periode || "-"}*.\n` +
       `Total Gaji Bersih (THP): *Rp ${Number(totalThp || 0).toLocaleString("id-ID")}*\n\n` +
       `Slip ini bersifat rahasia, mohon tidak disebarluaskan.\n` +
       `_Pesan otomatis - HRIS KOBOI_`;
@@ -73,9 +131,17 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
         "x-gateway-secret": WA_GATEWAY_SECRET,
       },
-      body: JSON.stringify({ target: nomor_wa, message: pesan, imageUrl }),
+      body: JSON.stringify({ target: targetWa, message: pesan, imageUrl }),
+      signal: AbortSignal.timeout(15000),
     });
-    const waJson = await waRes.json();
+
+    const rawText = await waRes.text();
+    let waJson: Record<string, unknown> = {};
+    try {
+      waJson = JSON.parse(rawText);
+    } catch {
+      waJson = { error: `Respons non-JSON dari wa-gateway (HTTP ${waRes.status})`, raw: rawText.slice(0, 200) };
+    }
 
     if (!waRes.ok || waJson?.error) {
       return new Response(

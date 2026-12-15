@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <!-- PWA / ADD TO HOME SCREEN ICONS -->
     <link rel="manifest" href="manifest.json">
@@ -104,7 +104,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- Main Logic -->
-    <script src="script.js?v=20261116_FLEX_PULANG"></script>
+    <script src="script.js?v=20261215_HARDENED"></script>
 
     <!-- PWA SERVICE WORKER & INSTALL LOGIC -->
     <script>
@@ -122,11 +122,11 @@
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
-            // Tampilkan tombol instal jika belum terinstal
+            if (document.getElementById('pwaInstallBtn')) return;
             const installBtn = document.createElement('div');
             installBtn.id = 'pwaInstallBtn';
             installBtn.innerHTML = `
-          <div style="position:fixed; bottom:20px; left:20px; right:20px; background:var(--primary); color:white; padding:15px; border-radius:15px; display:flex; align-items:center; justify-content:space-between; z-index:9999; box-shadow:0 10px 30px rgba(0,0,0,0.5); animation:slideUp 0.5s ease;">
+          <div style="position:fixed; bottom:20px; left:20px; right:20px; background:var(--primary); color:white; padding:15px; border-radius:15px; display:flex; align-items:center; justify-content:space-between; gap:10px; z-index:900; box-shadow:0 10px 30px rgba(0,0,0,0.5); animation:slideUp 0.5s ease;">
             <div style="display:flex; align-items:center; gap:12px;">
               <img src="logokoboi.png" style="width:40px; height:40px; border-radius:10px;">
               <div>
@@ -134,7 +134,10 @@
                 <div style="font-size:0.7rem; opacity:0.8;">Akses lebih cepat & stabil</div>
               </div>
             </div>
-            <button onclick="triggerPwaInstall()" style="background:white; color:var(--primary); border:none; padding:8px 15px; border-radius:10px; font-weight:800; font-size:0.8rem; cursor:pointer;">INSTAL</button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button onclick="triggerPwaInstall()" style="background:white; color:var(--primary); border:none; padding:8px 15px; border-radius:10px; font-weight:800; font-size:0.8rem; cursor:pointer;">INSTAL</button>
+              <button onclick="document.getElementById('pwaInstallBtn')?.remove()" aria-label="Tutup" style="background:rgba(255,255,255,0.2); color:white; border:none; width:30px; height:30px; border-radius:8px; font-weight:800; cursor:pointer;">×</button>
+            </div>
           </div>
         `;
             document.body.appendChild(installBtn);

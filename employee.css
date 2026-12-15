@@ -295,11 +295,14 @@ td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
     background: transparent !important;
   }
   .nav-link span { display: none; }
-  .nav-link i { width: 22px; height: 22px; color: var(--text-muted); }
-  .nav-link.active i { color: var(--primary); }
+  .nav-link i, .nav-link svg { width: 22px; height: 22px; color: var(--text-muted); }
+  .nav-link.active i, .nav-link.active svg { color: var(--primary); }
 
   .sidebar-footer {
-    display: none; /* Hide in mobile sidebar, can move to menu if needed */
+    display: none; /* Aksi Logout & Kembali ke Absensi tersedia di .mobile-header-actions */
+  }
+  .mobile-header-actions {
+    display: flex;
   }
 
   .main-content {
@@ -352,4 +355,90 @@ td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
 
 .tab-content {
   animation: fadeIn 0.4s ease-out;
+}
+
+/* BADGES, DROPDOWN WINDOWS FIX & RESPONSIVE HELPERS */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.badge-success {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+.badge-warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+.badge-danger {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.form-group select option,
+select option {
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.kpi-hero-card {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.2), rgba(79, 70, 229, 0.05));
+  border: 1px solid var(--primary);
+  grid-column: span 2;
+}
+
+.perf-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.top-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.mobile-header-actions {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.mobile-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  cursor: pointer;
+  text-decoration: none;
+}
+.mobile-action-btn.danger {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.1);
+}
+.mobile-action-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 600px) {
+  .perf-metrics-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
 }

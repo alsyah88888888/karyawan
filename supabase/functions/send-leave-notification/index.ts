@@ -34,13 +34,26 @@ async function kirimWA(target: string, message: string) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-gateway-secret": WA_GATEWAY_SECRET },
     body: JSON.stringify({ target, message }),
+    signal: AbortSignal.timeout(15000),
   });
-  const j = await res.json();
-  if (!res.ok || j?.error) throw new Error(j?.error || "Gagal mengirim WA");
+  const raw = await res.text();
+  let j: Record<string, unknown> = {};
+  try {
+    j = JSON.parse(raw);
+  } catch {
+    throw new Error(`Respons non-JSON dari wa-gateway (HTTP ${res.status})`);
+  }
+  if (!res.ok || j?.error) throw new Error(String(j?.error || "Gagal mengirim WA"));
 }
 
 function fmtTgl(iso: string) {
-  return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00+07:00`) : new Date(iso);
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
 }
 
 Deno.serve(async (req) => {
@@ -59,19 +72,55 @@ Deno.serve(async (req) => {
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
     const { data: lv, error: lvErr } = await supabase
       .from("leave_requests")
-      .select("id, employee_id, type, start_date, end_date, reason, rejection_reason, karyawan(nama, nomor_wa, sisa_cuti)")
+      .select("id, employee_id, status, type, start_date, end_date, reason, rejection_reason, karyawan(nama, nomor_wa, sisa_cuti, perusahaan)")
       .eq("id", leaveRequestId)
       .single();
 
     if (lvErr || !lv) return json({ error: "Pengajuan cuti tidak ditemukan" }, 404);
     const karyawan = Array.isArray(lv.karyawan) ? lv.karyawan[0] : lv.karyawan;
 
-    const isAdmin = auth.claims.app_role === "admin" || auth.claims.app_role === "super_admin";
+    // Pastikan status di DB cocok dengan event notifikasi (cegah pemalsuan WA approval/rejection)
+    const expectedStatus: Record<string, string> = {
+      new_request: "PENDING",
+      approved: "APPROVED",
+      rejected: "REJECTED",
+    };
+    if (String(lv.status || "").toUpperCase() !== expectedStatus[event]) {
+      return json({ error: `Status cuti saat ini (${lv.status}) tidak sesuai dengan event ${event}` }, 409);
+    }
+
+    const isRoleAdmin = auth.claims.app_role === "admin" || auth.claims.app_role === "super_admin";
     const isOwner = auth.claims.app_role === "user" && Number(auth.claims.karyawan_id) === lv.employee_id;
 
+    let isAuthorizedAdmin = false;
+    if (isRoleAdmin) {
+      const adminId = Number(auth.claims.admin_id);
+      const { data: acc } = await supabase
+        .from("admin_accounts")
+        .select("id, role, company_access, is_active")
+        .eq("id", adminId)
+        .maybeSingle();
+
+      if (acc && acc.is_active === true) {
+        const isSuper = acc.role === "super_admin";
+        let moduleAllowed = true;
+        if (!isSuper) {
+          const { data: mod } = await supabase
+            .from("admin_module_settings")
+            .select("enabled_for_admin")
+            .eq("module_key", "leave_management")
+            .maybeSingle();
+          moduleAllowed = mod?.enabled_for_admin !== false;
+        }
+        const empComp = (karyawan?.perusahaan || "PT. Kola Borasi Indonesia").trim().toLowerCase();
+        const accessComp = (acc.company_access || "ALL").trim().toLowerCase();
+        const companyAllowed = isSuper || accessComp === "all" || accessComp === empComp;
+        isAuthorizedAdmin = moduleAllowed && companyAllowed;
+      }
+    }
+
     if (event === "new_request") {
-      // Yang boleh memicu notifikasi "pengajuan baru": karyawan pemilik pengajuan itu sendiri, atau admin.
-      if (!isAdmin && !isOwner) return json({ error: "Tidak diizinkan" }, 403);
+      if (!isAuthorizedAdmin && !isOwner) return json({ error: "Tidak diizinkan" }, 403);
       if (!ADMIN_NOTIFY_PHONE) return json({ error: "ADMIN_NOTIFY_PHONE belum di-set" }, 500);
 
       const pesan =
@@ -83,8 +132,7 @@ Deno.serve(async (req) => {
         `_Pesan otomatis - HRIS KOBOI_`;
       await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
     } else {
-      // Notifikasi hasil keputusan (approved/rejected): hanya admin/super_admin yang boleh memicu.
-      if (!isAdmin) return json({ error: "Hanya admin yang boleh mengirim notifikasi keputusan" }, 403);
+      if (!isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim notifikasi keputusan" }, 403);
       if (!karyawan?.nomor_wa) return json({ error: "Karyawan tidak punya nomor WA" }, 400);
 
       const pesan =

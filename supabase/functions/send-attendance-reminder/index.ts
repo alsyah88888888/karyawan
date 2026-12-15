@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
   // Hari Minggu / hari libur (lihat tabel holidays, migration 0013) - jangan
   // kirim reminder sama sekali, konsisten dengan hitungHariKerjaEfektif() di
   // admin.js yang juga menganggap kedua hari itu bukan hari kerja.
-  const hariWIB = new Date(`${tanggal}T00:00:00`).getUTCDay();
+  const hariWIB = new Date(`${tanggal}T00:00:00Z`).getUTCDay();
   if (hariWIB === 0) {
     return new Response(JSON.stringify({ tanggal, skip: true, alasan: "Hari Minggu" }), {
       headers: { "Content-Type": "application/json" },
@@ -54,6 +54,15 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Ambil karyawan yang sedang cuti/izin APPROVED hari ini agar tidak dikirimi peringatan alpha
+  const { data: cutiHariIni } = await supabase
+    .from("leave_requests")
+    .select("employee_id")
+    .eq("status", "APPROVED")
+    .lte("start_date", tanggal)
+    .gte("end_date", tanggal);
+  const sedangCutiIds = new Set<number>((cutiHariIni || []).map((c) => Number(c.employee_id)));
+
   const { data: karyawan, error: errKar } = await supabase
     .from("karyawan")
     .select("id, nama, nomor_wa")
@@ -63,38 +72,27 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: errKar.message }), { status: 500 });
   }
 
-  // PENTING: kolom logs.waktu disimpan sebagai teks LOKAL WIB tanpa offset
-  // zona waktu (dari toLocalISO() di script.js, mis. "2026-07-23T09:15:00"),
-  // dan karena tipe kolomnya text, filter .gte()/.lte() di bawah membanding-
-  // kannya sebagai STRING biasa, bukan tanggal sungguhan. Batasnya HARUS
-  // ditulis dalam format naive yang sama (tanpa "Z"/offset) - kalau dulu
-  // dikonversi ke UTC (+07:00 lalu toISOString()), absen jam malam WIB hari
-  // sebelumnya bisa ke-anggap "hari ini" secara tekstual dan salah dianggap
-  // sudah absen (kejadian nyata: RIANSYAH absen 22 Juli 17:04 WIB kebetulan
-  // "cocok" dengan rentang UTC 23 Juli, jadi reminder-nya tidak terkirim).
   const startUtc = `${tanggal}T00:00:00`;
   const endUtc = `${tanggal}T23:59:59`;
 
-  // Presensi masuk dianggap sah kalau status diawali "MASUK" atau "DINAS LUAR"
-  // (lihat script.js prosesAbsen: dua tombol itu yang menandai jam masuk kerja)
   const { data: logsHariIni, error: errLog } = await supabase
     .from("logs")
     .select("karyawan_id, nama, status, waktu")
     .gte("waktu", startUtc)
     .lte("waktu", endUtc)
-    .or("status.ilike.MASUK%,status.ilike.DINAS LUAR%");
+    .or("status.ilike.MASUK%,status.ilike.DINAS LUAR%,status.ilike.BERANGKAT%");
   if (errLog) {
     return new Response(JSON.stringify({ error: errLog.message }), { status: 500 });
   }
 
-  // Cocokkan lewat karyawan_id (FK stabil, sama seperti compute-kpi-
-  // snapshots) kalau ada, nama dinormalisasi cuma fallback untuk baris logs
-  // lama sebelum kolom karyawan_id dibackfill - supaya dua karyawan dengan
-  // nama sama persis tidak ikut tertukar status-nya.
   const sudahMasukId = new Set((logsHariIni || []).map((l) => l.karyawan_id).filter((id) => id != null));
-  const sudahMasukNama = new Set((logsHariIni || []).map((l) => normalisasiNama(l.nama)));
+  // Fallback nama HANYA untuk log historis yang belum memiliki karyawan_id (cegah tabrakan nama kembar)
+  const sudahMasukNama = new Set(
+    (logsHariIni || []).filter((l) => l.karyawan_id == null).map((l) => normalisasiNama(l.nama))
+  );
   const belumMasuk = (karyawan || []).filter((k) => {
     if (!k.nomor_wa) return false;
+    if (sedangCutiIds.has(Number(k.id))) return false;
     if (sudahMasukId.has(k.id)) return false;
     return !sudahMasukNama.has(normalisasiNama(k.nama));
   });
@@ -103,10 +101,9 @@ Deno.serve(async (req) => {
 
   for (const k of belumMasuk) {
     // Dedup: kalau sudah pernah tercatat terkirim hari ini, skip.
-    // insert akan gagal karena unique(nama, tanggal) kalau baris sudah ada.
     const { error: dupErr } = await supabase
       .from("reminder_log")
-      .insert({ nama: k.nama, tanggal });
+      .insert({ nama: k.nama, tanggal, jenis: "masuk" });
     if (dupErr) {
       hasil.push({ nama: k.nama, status: "skip-sudah-dikirim" });
       continue;
@@ -127,10 +124,25 @@ Deno.serve(async (req) => {
           "x-gateway-secret": WA_GATEWAY_SECRET,
         },
         body: JSON.stringify({ target: k.nomor_wa, message: pesan }),
+        signal: AbortSignal.timeout(10000),
       });
-      const waJson = await waRes.json();
-      hasil.push({ nama: k.nama, status: !waRes.ok || waJson?.error ? "gagal" : "terkirim", detail: waJson });
+      const rawText = await waRes.text();
+      let waJson: Record<string, unknown> = {};
+      try {
+        waJson = JSON.parse(rawText);
+      } catch {
+        waJson = { error: `Non-JSON HTTP ${waRes.status}`, raw: rawText.slice(0, 150) };
+      }
+
+      if (!waRes.ok || waJson?.error) {
+        // Rollback dedup agar bisa di-retry bila wa-gateway sementara gangguan
+        await supabase.from("reminder_log").delete().eq("nama", k.nama).eq("tanggal", tanggal).eq("jenis", "masuk");
+        hasil.push({ nama: k.nama, status: "gagal", detail: waJson });
+      } else {
+        hasil.push({ nama: k.nama, status: "terkirim", detail: waJson });
+      }
     } catch (e) {
+      await supabase.from("reminder_log").delete().eq("nama", k.nama).eq("tanggal", tanggal).eq("jenis", "masuk");
       hasil.push({ nama: k.nama, status: "error", detail: e instanceof Error ? e.message : String(e) });
     }
   }

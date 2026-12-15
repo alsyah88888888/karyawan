@@ -43,11 +43,8 @@ function getDistanceFromLatLonInMeters(lat1, lon1, lat2, lon2) {
 
 // --- INITIALIZATION ---
 window.onload = async () => {
-  await syncDataTerminal();
-  initUser();
-
-  // LIVE CLOCK
-  setInterval(() => {
+  // LIVE CLOCK (mulai langsung tanpa menunggu DB)
+  const tickClock = () => {
     const now = new Date();
     const clockEl = document.getElementById("liveClock");
     const dateEl = document.getElementById("liveDate");
@@ -57,9 +54,15 @@ window.onload = async () => {
       const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
       dateEl.innerText = now.toLocaleDateString("id-ID", options);
     }
-  }, 1000);
+  };
+  tickClock();
+  setInterval(tickClock, 1000);
 
   if (typeof lucide !== 'undefined') lucide.createIcons();
+
+  // Jalankan kamera/WiFi paralel dengan sync daftar karyawan
+  initUser();
+  await syncDataTerminal();
 
   // Network offline/online listeners
   window.addEventListener('online', () => {
@@ -76,19 +79,26 @@ async function syncDataTerminal() {
   try {
     // Kiosk anonim (tanpa login) cuma boleh baca daftar nama/dept lewat view
     // publik ini - data sensitif (gaji, PIN, rekening, dst) tidak ikut terbawa.
-    const { data: dataKar } = await supabaseClient.from("karyawan_public").select("*").order("nama", { ascending: true });
+    const { data: dataKar, error: errKar } = await supabaseClient
+      .from("karyawan_public")
+      .select("*")
+      .order("nama", { ascending: true });
+    if (errKar) throw errKar;
     KARYAWAN = dataKar || [];
     if (KARYAWAN.length > 0) {
-      localStorage.setItem("koboi_karyawan", JSON.stringify(KARYAWAN));
+      try {
+        localStorage.setItem("koboi_karyawan", JSON.stringify(KARYAWAN));
+      } catch (_) {}
     }
-
-    const { data: dataLog } = await supabaseClient.from("logs").select("nama, waktu, status").order("id", { ascending: false });
-    allLogs = dataLog || [];
   } catch (e) {
     console.error("Sync Error:", e.message);
-    const cachedKar = localStorage.getItem("koboi_karyawan");
-    if (cachedKar) {
-      KARYAWAN = JSON.parse(cachedKar);
+    try {
+      const cachedKar = localStorage.getItem("koboi_karyawan");
+      if (cachedKar) {
+        KARYAWAN = JSON.parse(cachedKar);
+      }
+    } catch (_) {
+      KARYAWAN = [];
     }
   }
 
@@ -107,11 +117,11 @@ async function syncDataTerminal() {
 
 // --- USER INTERFACE LOGIC ---
 async function initUser() {
-  // CAMERA START
+  // CAMERA START (aman jika mediaDevices tidak tersedia di HTTP lokal, utamakan kamera depan)
   const video = document.getElementById("video");
-  if (video) {
+  if (video && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     navigator.mediaDevices
-      .getUserMedia({ video: { width: 640, height: 640 } })
+      .getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 640 } } })
       .then((s) => (video.srcObject = s))
       .catch(() => showModernAlert("Kamera diperlukan untuk absensi!", "error"));
   }
@@ -120,22 +130,46 @@ async function initUser() {
   updateWiFiStatus();
 }
 
+async function promptAdminBypass() {
+  const username = await showModernPrompt("Admin Bypass", "Masukkan Username Admin:", "text");
+  if (username === null || username.trim() === "") return;
+  const password = await showModernPrompt("Admin Bypass", "Masukkan Password Admin:", "password");
+  if (password === null) return;
+
+  try {
+    const res = await fetch(`${SB_URL}/functions/v1/login-admin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username.trim(), password }),
+    });
+    const result = await res.json();
+    if (!res.ok || result.error) throw new Error(result.error || "Kredensial admin salah.");
+    bypassWiFi = true;
+    updateWiFiStatus();
+    showModernAlert("Mode Bypass Admin diaktifkan untuk sesi ini.", "success");
+  } catch (err) {
+    showModernAlert("Akses Ditolak! " + (err.message || "Username/password salah."), "error");
+  }
+}
+
 async function updateWiFiStatus() {
   const badge = document.getElementById("wifiStatus");
   if (!badge) return;
 
   if (!navigator.onLine) {
-    badge.innerText = "OFFLINE MODE AKTIF ⚠️";
+    badge.innerText = "OFFLINE MODE (WAJIB GPS KANTOR) ⚠️";
     badge.className = "wifi-badge disconnected";
-    isNetworkValid = true; // Izinkan absen saat offline (disimpan lokal)
+    badge.onclick = null;
+    isNetworkValid = false; // Saat offline, wajib lolos radius GPS kantor (tidak auto-bypass)
     return;
   }
 
   try {
     badge.innerText = "MEMVERIFIKASI JARINGAN...";
     badge.className = "wifi-badge checking";
+    badge.onclick = null;
 
-    const res = await fetch("https://api.ipify.org?format=json");
+    const res = await fetch("https://api.ipify.org?format=json", { signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
     const data = await res.json();
     const currentIp = data.ip ? data.ip.trim() : "";
     const isOffice = OFFICE_IPS.map(ip => ip.trim()).includes(currentIp) || bypassWiFi;
@@ -143,32 +177,24 @@ async function updateWiFiStatus() {
     if (isOffice) {
       badge.innerText = bypassWiFi ? "BYPASS MODE AKTIF ✅" : "WIFI KANTOR TERHUBUNG ✅";
       badge.className = "wifi-badge connected";
+      badge.onclick = null;
       isNetworkValid = true;
     } else {
-      badge.innerText = `Gunakan WiFi Kantor ❌ (${data.ip})`;
+      badge.innerText = `Gunakan WiFi Kantor ❌ (${currentIp || "?"})`;
       badge.className = "wifi-badge disconnected";
-      isNetworkValid = false; // Reset ke false jika IP tidak cocok
-
-      badge.onclick = async () => {
-        const pass = await showModernPrompt("Admin Security", "Masukkan Password Admin untuk akses Bypass:", "password");
-        if (pass === "mautaubanget") {
-          bypassWiFi = true;
-          updateWiFiStatus();
-        } else if (pass !== null) {
-          showModernAlert("Akses Ditolak! Password salah.", "error");
-        }
-      };
+      isNetworkValid = false;
+      badge.onclick = promptAdminBypass;
     }
   } catch (e) {
-    badge.innerText = "OFFLINE MODE (JARINGAN ERROR) ⚠️";
+    badge.innerText = "VERIFIKASI IP GAGAL (GUNAKAN GPS) ⚠️";
     badge.className = "wifi-badge disconnected";
-    isNetworkValid = true; // Izinkan absen jika koneksi ke ipify gagal/koneksi putus
+    badge.onclick = promptAdminBypass;
+    isNetworkValid = false; // Jangan auto-bypass saat ipify diblokir/gagal
   }
 }
 
 function toLocalISO(date) {
   const pad = num => (num < 10 ? '0' : '') + num;
-  // Simpan dalam format YYYY-MM-DDTHH:mm:ss (tanpa offset agar tidak digeser oleh browser lain)
   return date.getFullYear() +
     '-' + pad(date.getMonth() + 1) +
     '-' + pad(date.getDate()) +
@@ -178,16 +204,14 @@ function toLocalISO(date) {
 }
 
 function getISODate(dateObj) {
-  // Geser 5 jam ke belakang untuk menentukan "Hari Kerja" (Mendukung Shift Malam)
-  const d = new Date(dateObj.getTime() - 5 * 60 * 60 * 1000);
+  // Standar konsisten 4 jam ke belakang untuk "Hari Kerja" (sama dengan admin.js, employee.js & KPI cron)
+  const d = new Date(dateObj.getTime() - 4 * 60 * 60 * 1000);
   const pad = num => (num < 10 ? '0' : '') + num;
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
-// Tanggal Senin (00:00) dari minggu berjalan, dipakai untuk hitung berapa kali
-// telat dalam seminggu. Pakai basis "Hari Kerja" yang sama dengan getISODate.
 function getMondayISO(dateObj) {
-  const d = new Date(dateObj.getTime() - 5 * 60 * 60 * 1000);
+  const d = new Date(dateObj.getTime() - 4 * 60 * 60 * 1000);
   const hari = d.getDay(); // 0=Minggu, 1=Senin, ... 6=Sabtu
   const selisihKeSenin = hari === 0 ? 6 : hari - 1;
   d.setDate(d.getDate() - selisihKeSenin);
@@ -211,19 +235,47 @@ function capturePhoto() {
   canvas.height = video.videoHeight;
   const ctx = canvas.getContext("2d");
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/webp", 0.4);
+  // JPEG kompatibel universal di iOS Safari & Android (WebP fallback ke PNG raksasa di Safari)
+  return canvas.toDataURL("image/jpeg", 0.5);
 }
 
 // --- OFFLINE STORAGE & SYNC HELPERS ---
 function getOfflineLogs() {
-  const logs = localStorage.getItem("koboi_offline_logs");
-  return logs ? JSON.parse(logs) : [];
+  try {
+    const raw = localStorage.getItem("koboi_offline_logs");
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
 }
 
 function saveOfflineLog(log) {
-  const logs = getOfflineLogs();
-  logs.push(log);
-  localStorage.setItem("koboi_offline_logs", JSON.stringify(logs));
+  try {
+    const queue = getOfflineLogs();
+    const item = { ...log, _clientId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, _retries: 0 };
+    queue.push(item);
+    localStorage.setItem("koboi_offline_logs", JSON.stringify(queue));
+    return true;
+  } catch (e) {
+    console.error("Penyimpanan lokal penuh:", e);
+    return false;
+  }
+}
+
+async function insertLogWithSchemaFallback(logRow) {
+  const cleanRow = { ...logRow };
+  delete cleanRow._clientId;
+  delete cleanRow._retries;
+
+  let { error } = await supabaseClient.from("logs").insert([cleanRow]);
+  if (error && /latitude|longitude|column|PGRST204/i.test(`${error.code || ""} ${error.message || ""}`)) {
+    delete cleanRow.latitude;
+    delete cleanRow.longitude;
+    const retry = await supabaseClient.from("logs").insert([cleanRow]);
+    error = retry.error;
+  }
+  return error;
 }
 
 let isSyncing = false;
@@ -231,34 +283,65 @@ async function syncOfflineData() {
   if (isSyncing) return;
   if (!navigator.onLine) return;
 
-  const logs = getOfflineLogs();
-  if (logs.length === 0) return;
+  const snapshot = getOfflineLogs();
+  if (snapshot.length === 0) return;
 
   isSyncing = true;
   const badge = document.getElementById("wifiStatus");
   if (badge) {
-    badge.innerText = `MENYINKRONKAN DATA OFFLINE (${logs.length})...`;
+    badge.innerText = `MENYINKRONKAN DATA OFFLINE (${snapshot.length})...`;
     badge.className = "wifi-badge checking";
   }
 
-  const failedLogs = [];
-  for (const log of logs) {
+  const syncedIds = new Set();
+  const droppedIds = new Set();
+  const retryCounts = {};
+
+  for (const log of snapshot) {
+    const cid = log._clientId || `${log.nama}|${log.waktu}|${log.status}`;
     try {
-      const { error } = await supabaseClient.from("logs").insert([log]);
-      if (error) throw error;
+      const error = await insertLogWithSchemaFallback(log);
+      if (error) {
+        const status = Number(error.status || 0);
+        // Error 4xx permanen (kecuali 408/429) atau melewati 5x percobaan -> jangan poison-pill selamanya
+        const retries = (log._retries || 0) + 1;
+        if ((status >= 400 && status < 500 && status !== 408 && status !== 429) || retries >= 5) {
+          console.error("Menghapus log offline yang gagal permanen:", error);
+          droppedIds.add(cid);
+        } else {
+          retryCounts[cid] = retries;
+        }
+      } else {
+        syncedIds.add(cid);
+      }
     } catch (e) {
       console.error("Gagal sinkronisasi data offline:", e);
-      failedLogs.push(log);
+      retryCounts[cid] = (log._retries || 0) + 1;
     }
   }
 
-  localStorage.setItem("koboi_offline_logs", JSON.stringify(failedLogs));
+  // Merge ulang dengan antrean terbaru agar log yang baru disimpan saat sync berjalan TIDAK terhapus!
+  const currentQueue = getOfflineLogs();
+  const remaining = currentQueue
+    .filter(item => {
+      const cid = item._clientId || `${item.nama}|${item.waktu}|${item.status}`;
+      return !syncedIds.has(cid) && !droppedIds.has(cid);
+    })
+    .map(item => {
+      const cid = item._clientId || `${item.nama}|${item.waktu}|${item.status}`;
+      return retryCounts[cid] ? { ...item, _retries: retryCounts[cid] } : item;
+    });
+
+  try {
+    localStorage.setItem("koboi_offline_logs", JSON.stringify(remaining));
+  } catch (_) {}
+
   isSyncing = false;
 
-  if (failedLogs.length === 0) {
+  if (syncedIds.size > 0 && remaining.length === 0) {
     showModernAlert("Semua absensi offline berhasil disinkronkan ke server!", "success");
-  } else {
-    showModernAlert(`Gagal menyinkronkan ${failedLogs.length} data absensi. Akan dicoba kembali nanti.`, "error");
+  } else if (remaining.length > 0) {
+    showModernAlert(`Gagal menyinkronkan ${remaining.length} data absensi. Akan dicoba kembali nanti.`, "warning");
   }
 
   await syncDataTerminal();
@@ -266,34 +349,31 @@ async function syncOfflineData() {
 }
 
 // --- ATTENDANCE PROCESS ---
+let isSubmittingAbsen = false;
+
 async function prosesAbsen(tipe) {
+  if (isSubmittingAbsen) return;
   const isDinas = (tipe === 'DINAS LUAR' || tipe === 'PULANG DINAS');
   const isPulang = (tipe === 'PULANG' || tipe === 'PULANG DINAS');
   const isWifiVerified = isNetworkValid || bypassWiFi;
 
-  // Absen Pulang dibebaskan dari kewajiban WiFi kantor (bisa absen pulang dari mana saja).
-  // Untuk absen Masuk reguler, jika bukan dinas dan belum terverifikasi WiFi, tapi perangkat offline dan tidak terhubung ke apapun
-  if (!isPulang && !isDinas && !isWifiVerified && !navigator.onLine) {
-    return showModernAlert("SECURITY WARNING: Jaringan Anda belum terverifikasi! Gunakan WiFi Kantor.", "error");
-  }
-
   const nama = document.getElementById("namaSelect").value;
   if (!nama) return showModernAlert("Harap pilih Nama Anda terlebih dahulu!", "info");
 
-  // Tombol di-disable SEBELUM proses async apapun (termasuk dialog GPS/lokasi
-  // Dinas Luar di bawah) - sebelumnya baru di-disable setelah dialog itu,
-  // jadi klik ganda cepat bisa memicu dua proses absen Dinas Luar bersamaan.
+  const allBtns = ["btnMasuk", "btnPulang", "btnDinasMasuk", "btnDinasPulang"]
+    .map(id => document.getElementById(id))
+    .filter(Boolean);
+
   let btn;
   if (tipe === 'MASUK') btn = document.getElementById("btnMasuk");
   else if (tipe === 'PULANG') btn = document.getElementById("btnPulang");
   else if (tipe === 'DINAS LUAR') btn = document.getElementById("btnDinasMasuk");
   else if (tipe === 'PULANG DINAS') btn = document.getElementById("btnDinasPulang");
 
-  if (btn && btn.disabled) return; // sudah ada proses berjalan, abaikan klik ganda
-
+  isSubmittingAbsen = true;
   const originalContent = btn ? btn.innerHTML : "";
+  allBtns.forEach(b => (b.disabled = true));
   if (btn) {
-    btn.disabled = true;
     btn.innerHTML = `<span class="spinner-mini"></span> MEMPROSES...`;
   }
 
@@ -388,7 +468,8 @@ async function prosesAbsen(tipe) {
     const sudahAbsenOffline = offlineLogs.find(l => l.nama === nama && cekDuplikasi(l));
     if (sudahAbsenOffline) throw new Error(`Anda SUDAH absen ${isAbsenMasuk ? 'MASUK' : 'PULANG'} hari ini!`);
 
-    // 2. Cek di database server jika online
+    // 2. Cek di database server jika online (pisahkan error duplikasi agar TIDAK ditelan catch!)
+    let sudahAbsenServer = false;
     if (navigator.onLine) {
       try {
         const { data: latestLogs, error: fetchErr } = await supabaseClient
@@ -399,12 +480,14 @@ async function prosesAbsen(tipe) {
           .limit(10);
 
         if (!fetchErr && latestLogs) {
-          const sudahAbsen = latestLogs.find(l => cekDuplikasi(l));
-          if (sudahAbsen) throw new Error(`Anda SUDAH absen ${isAbsenMasuk ? 'MASUK' : 'PULANG'} hari ini!`);
+          sudahAbsenServer = Boolean(latestLogs.find(l => cekDuplikasi(l)));
         }
       } catch (e) {
         console.warn("Gagal menghubungi server untuk cek duplikasi, melanjutkan absen offline-first.", e);
       }
+    }
+    if (sudahAbsenServer) {
+      throw new Error(`Anda SUDAH absen ${isAbsenMasuk ? 'MASUK' : 'PULANG'} hari ini!`);
     }
 
     const imageBase64 = capturePhoto();
@@ -444,51 +527,69 @@ async function prosesAbsen(tipe) {
     }
 
     // 4. Jika online, kirim ke server
+    let dbError = null;
     try {
-      const { error } = await supabaseClient.from("logs").insert([newLog]);
-      if (error) throw error;
+      dbError = await insertLogWithSchemaFallback(newLog);
+    } catch (networkErr) {
+      console.warn("Gagal koneksi jaringan saat kirim absen, menyimpan secara offline:", networkErr);
+      const saved = saveOfflineLog(newLog);
+      showModernAlert(
+        saved
+          ? "BERHASIL (OFFLINE) ⚠️! Koneksi bermasalah, absen disimpan secara lokal."
+          : "GAGAL: Koneksi terputus dan penyimpanan lokal perangkat penuh.",
+        saved ? "warning" : "error"
+      );
+      return;
+    }
 
-      const namaDepan = info.nama.split(' ')[0];
-      const isMasukType = tipe === 'MASUK' || tipe === 'DINAS LUAR';
-      let successMsg;
+    if (dbError) {
+      const httpStatus = Number(dbError.status || 0);
+      // Error 4xx (validasi/RLS) jangan disembunyikan jadi "BERHASIL OFFLINE"
+      if (httpStatus >= 400 && httpStatus < 500 && httpStatus !== 408 && httpStatus !== 429) {
+        throw new Error(dbError.message || "Presensi ditolak oleh server.");
+      }
+      saveOfflineLog(newLog);
+      showModernAlert("BERHASIL (OFFLINE) ⚠️! Server sedang sibuk, absen disimpan lokal dan akan disinkronkan otomatis.", "warning");
+      return;
+    }
 
-      if (isMasukType && telat) {
-        // Hitung sudah berapa kali telat masuk dalam minggu berjalan (Senin-Minggu ini)
-        let jumlahTelatMingguIni = 1; // minimal diri sendiri hari ini
-        try {
-          const mondayStr = getMondayISO(sekarang);
-          const { data: telatLogs, error: telatErr } = await supabaseClient
-            .from("logs")
-            .select("waktu")
-            .eq("nama", nama)
-            .eq("isLate", true)
-            .gte("waktu", mondayStr + "T00:00:00")
-            .or("status.ilike.MASUK%,status.ilike.DINAS LUAR%");
-          if (!telatErr && telatLogs) jumlahTelatMingguIni = telatLogs.length;
-        } catch (e) {
-          console.warn("Gagal menghitung rekap telat mingguan:", e);
-        }
+    const namaDepan = info.nama.split(' ')[0];
+    const isMasukType = tipe === 'MASUK' || tipe === 'DINAS LUAR';
+    let successMsg;
 
-        successMsg = `⚠️ Anda tercatat TERLAMBAT masuk hari ini.\nIni adalah keterlambatan ke-${jumlahTelatMingguIni} Anda minggu ini. Mohon lebih disiplin ya, ${namaDepan}!`;
-      } else if (isMasukType) {
-        successMsg = `${getSapaanWaktu(sekarang.getHours())}, ${namaDepan}! 👋\nAbsen masuk berhasil, selamat bekerja & semoga hari ini menyenangkan!`;
-      } else {
-        successMsg = `Sampai jumpa, ${namaDepan}! 🙏\nAbsen pulang berhasil, terima kasih atas kerja keras Anda hari ini.`;
+    if (isMasukType && telat) {
+      // Hitung sudah berapa kali telat masuk dalam minggu berjalan (Senin-Minggu ini)
+      let jumlahTelatMingguIni = 1;
+      try {
+        const mondayStr = getMondayISO(sekarang);
+        const { data: telatLogs, error: telatErr } = await supabaseClient
+          .from("logs")
+          .select("waktu")
+          .eq("nama", nama)
+          .eq("isLate", true)
+          .gte("waktu", mondayStr + "T04:00:00")
+          .or("status.ilike.MASUK%,status.ilike.DINAS LUAR%,status.ilike.BERANGKAT%");
+        if (!telatErr && telatLogs) jumlahTelatMingguIni = telatLogs.length;
+      } catch (e) {
+        console.warn("Gagal menghitung rekap telat mingguan:", e);
       }
 
-      showModernAlert(successMsg, telat ? "warning" : "success");
-      await syncDataTerminal();
-    } catch (dbErr) {
-      console.warn("Gagal kirim ke database, menyimpan secara offline:", dbErr);
-      saveOfflineLog(newLog);
-      showModernAlert("BERHASIL (OFFLINE) ⚠️! Gagal mengirim ke server, absen disimpan secara lokal.", "warning");
+      successMsg = `⚠️ Anda tercatat TERLAMBAT masuk hari ini.\nIni adalah keterlambatan ke-${jumlahTelatMingguIni} Anda minggu ini. Mohon lebih disiplin ya, ${namaDepan}!`;
+    } else if (isMasukType) {
+      successMsg = `${getSapaanWaktu(sekarang.getHours())}, ${namaDepan}! 👋\nAbsen masuk berhasil, selamat bekerja & semoga hari ini menyenangkan!`;
+    } else {
+      successMsg = `Sampai jumpa, ${namaDepan}! 🙏\nAbsen pulang berhasil, terima kasih atas kerja keras Anda hari ini.`;
     }
+
+    showModernAlert(successMsg, telat ? "warning" : "success");
+    await syncDataTerminal();
 
   } catch (err) {
     showModernAlert("GAGAL: " + err.message, "error");
   } finally {
+    isSubmittingAbsen = false;
+    allBtns.forEach(b => (b.disabled = false));
     if (btn) {
-      btn.disabled = false;
       btn.innerHTML = originalContent;
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
@@ -498,7 +599,16 @@ async function prosesAbsen(tipe) {
 // --- MODERN MODAL SYSTEM ---
 let modalResolve = null;
 
+function settlePendingModal(val = null) {
+  if (modalResolve) {
+    const prev = modalResolve;
+    modalResolve = null;
+    prev(val);
+  }
+}
+
 function showModernAlert(msg, type = "info") {
+  settlePendingModal(null);
   return new Promise((resolve) => {
     const overlay = document.getElementById("modalOverlay");
     const title = document.getElementById("modalTitle");
@@ -513,14 +623,29 @@ function showModernAlert(msg, type = "info") {
     inputCont.style.display = "none";
     cancelBtn.style.display = "none";
 
-    // Icon & Color
-    icon.style.background = type === "error" ? "rgba(239, 68, 68, 0.1)" : "rgba(79, 70, 229, 0.1)";
-    icon.style.color = type === "error" ? "#ef4444" : "#4f46e5";
-    icon.innerText = type === "success" ? "✓" : "!";
+    // Icon & Color (termasuk dukungan warna warning)
+    if (type === "error") {
+      icon.style.background = "rgba(239, 68, 68, 0.12)";
+      icon.style.color = "#ef4444";
+      icon.innerText = "!";
+    } else if (type === "warning") {
+      icon.style.background = "rgba(245, 158, 11, 0.14)";
+      icon.style.color = "#f59e0b";
+      icon.innerText = "⚠";
+    } else if (type === "success") {
+      icon.style.background = "rgba(16, 185, 129, 0.14)";
+      icon.style.color = "#10b981";
+      icon.innerText = "✓";
+    } else {
+      icon.style.background = "rgba(79, 70, 229, 0.12)";
+      icon.style.color = "#4f46e5";
+      icon.innerText = "i";
+    }
 
+    modalResolve = resolve;
     confirmBtn.onclick = () => {
       overlay.style.display = "none";
-      resolve();
+      settlePendingModal();
     };
 
     overlay.style.display = "flex";
@@ -528,6 +653,7 @@ function showModernAlert(msg, type = "info") {
 }
 
 function showModernPrompt(ttl, msg, inputType = "text") {
+  settlePendingModal(null);
   return new Promise((resolve) => {
     const overlay = document.getElementById("modalOverlay");
     const title = document.getElementById("modalTitle");
@@ -536,6 +662,7 @@ function showModernPrompt(ttl, msg, inputType = "text") {
     const input = document.getElementById("modalInput");
     const cancelBtn = document.getElementById("modalCancelBtn");
     const confirmBtn = document.getElementById("modalConfirmBtn");
+    const icon = document.getElementById("modalIcon");
 
     title.innerText = ttl;
     message.innerText = msg;
@@ -544,9 +671,22 @@ function showModernPrompt(ttl, msg, inputType = "text") {
     input.value = "";
     cancelBtn.style.display = "block";
 
-    confirmBtn.onclick = () => {
+    // Reset icon agar tidak tertinggal warna merah/hijau dari alert sebelumnya
+    icon.style.background = "rgba(79, 70, 229, 0.12)";
+    icon.style.color = "#4f46e5";
+    icon.innerText = "?";
+
+    const submitVal = () => {
+      const val = input.value;
       overlay.style.display = "none";
-      resolve(input.value);
+      input.onkeydown = null;
+      settlePendingModal(val);
+    };
+
+    confirmBtn.onclick = submitVal;
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); submitVal(); }
+      else if (e.key === "Escape") { e.preventDefault(); closeModal(); }
     };
 
     modalResolve = resolve;
@@ -557,7 +697,9 @@ function showModernPrompt(ttl, msg, inputType = "text") {
 
 function closeModal() {
   document.getElementById("modalOverlay").style.display = "none";
-  if (modalResolve) modalResolve(null);
+  const input = document.getElementById("modalInput");
+  if (input) input.onkeydown = null;
+  settlePendingModal(null);
 }
 
 // Admin Entry (Hidden)

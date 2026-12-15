@@ -17,7 +17,17 @@ alter table public.reminder_log
   drop constraint if exists reminder_log_nama_tanggal_key;
 
 alter table public.reminder_log
+  drop constraint if exists reminder_log_nama_tanggal_jenis_key;
+
+alter table public.reminder_log
   add constraint reminder_log_nama_tanggal_jenis_key unique (nama, tanggal, jenis);
+
+do $$
+begin
+  if exists (select 1 from cron.job where jobname = 'reminder-presensi-pulang-2300') then
+    perform cron.unschedule('reminder-presensi-pulang-2300');
+  end if;
+end $$;
 
 -- Cron: tiap hari jam 23:00 WIB = 16:00 UTC
 select cron.schedule(

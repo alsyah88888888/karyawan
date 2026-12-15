@@ -16,6 +16,7 @@
 // Secret : supabase secrets set KPI_CRON_SECRET=xxxxxxxxxxxx
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { normalisasiNama } from "../_shared/normalize.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -31,6 +32,16 @@ function toISODate(d: Date): string {
 // perhitungan periode di bawah - konsisten dengan getISODate() di script.js.
 function todayWIB(): Date {
   return new Date(Date.now() + 7 * 60 * 60 * 1000);
+}
+
+// Konversi teks waktu log (baik WIB naive "2026-07-23T09:15:00" maupun legacy UTC "...Z")
+// menjadi Date beracuan UTC-mirror WIB (sehingga .getUTCDay() dan .toISOString().slice(0,10) akurat WIB).
+function parseLogWaktuAsWIB(raw: string): Date {
+  const str = String(raw || "").trim();
+  if (str.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(str)) {
+    return new Date(new Date(str).getTime() + 7 * 60 * 60 * 1000);
+  }
+  return new Date(`${str}Z`);
 }
 
 function getPeriodRange(periodType: PeriodType): { start: string; end: string } {
@@ -62,15 +73,15 @@ function getPeriodRange(periodType: PeriodType): { start: string; end: string } 
   return { start: toISODate(bulanLaluAwal), end: toISODate(bulanLaluAkhir) };
 }
 
-// Jumlah hari kerja efektif (semua hari kecuali Minggu) - porting dari
-// hitungHariKerjaEfektif() di admin.js:666-677.
-function hitungHariKerjaEfektif(startStr: string, endStr: string): number {
+// Jumlah hari kerja efektif (Senin-Sabtu dikurangi hari libur nasional di tabel holidays)
+function hitungHariKerjaEfektif(startStr: string, endStr: string, holidaySet: Set<string>): number {
   const start = new Date(startStr + "T00:00:00Z");
   const end = new Date(endStr + "T23:59:59Z");
   let count = 0;
   const cur = new Date(start);
   while (cur <= end) {
-    if (cur.getUTCDay() !== 0) count++;
+    const dStr = toISODate(cur);
+    if (cur.getUTCDay() !== 0 && !holidaySet.has(dStr)) count++;
     cur.setUTCDate(cur.getUTCDate() + 1);
   }
   return count;
@@ -87,9 +98,6 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     if (body?.periodType) periodType = body.periodType;
-    // Dipakai untuk hitung ulang periode LAMA (bukan periode "sekarang") -
-    // mis. setelah bugfix, supaya snapshot lama bisa di-refresh dengan
-    // logika yang benar tanpa menunggu jadwal cron alami berikutnya.
     if (body?.periodStart) overrideStart = body.periodStart;
     if (body?.periodEnd) overrideEnd = body.periodEnd;
   } catch {
@@ -100,34 +108,72 @@ Deno.serve(async (req) => {
   const { start, end } = overrideStart && overrideEnd
     ? { start: overrideStart, end: overrideEnd }
     : getPeriodRange(periodType);
-  const totalHariKerja = hitungHariKerjaEfektif(start, end);
+
+  // Ambil daftar hari libur nasional dalam rentang periode
+  const { data: holidayRows } = await supabase
+    .from("holidays")
+    .select("tgl")
+    .gte("tgl", start)
+    .lte("tgl", end);
+  const holidaySet = new Set<string>((holidayRows || []).map((h) => String(h.tgl)));
+
+  const totalHariKerja = hitungHariKerjaEfektif(start, end, holidaySet);
+
+  // Jangan timpa KPI harian dengan 0.0 / Grade C pada hari Minggu atau Libur Nasional
+  if (periodType === "daily" && totalHariKerja === 0) {
+    return new Response(
+      JSON.stringify({ periodType, start, end, skipped: true, reason: "Hari Minggu atau Libur Nasional" }),
+      { headers: { "Content-Type": "application/json" } }
+    );
+  }
 
   const { data: karyawan, error: errKar } = await supabase
     .from("karyawan")
     .select("id, nama, dept, jabatan");
   if (errKar) return new Response(JSON.stringify({ error: errKar.message }), { status: 500 });
 
-  // PENTING: logs.waktu adalah teks LOKAL WIB tanpa offset zona waktu (kolom
-  // bertipe text) - filter .gte()/.lte() di bawah jadi perbandingan STRING
-  // biasa, bukan tanggal sungguhan. Batasnya harus format naive yang sama
-  // (tanpa "Z"/offset), kalau tidak absen malam WIB bisa salah ke-anggap
-  // masuk periode yang salah secara tekstual (bug nyata yang sama pernah
-  // membuat send-attendance-reminder salah menganggap seseorang sudah absen).
-  const startUtc = `${start}T00:00:00`;
-  const endUtc = `${end}T23:59:59`;
+  // Ambil seluruh log dalam periode dengan paginasi 1.000 baris agar tidak terpotong batas PostgREST
+  const startWib = `${start}T00:00:00`;
+  const endWib = `${end}T23:59:59`;
+  const logsPeriode: Array<{ id: number; karyawan_id: number | null; nama: string | null; status: string | null; waktu: string; isLate: boolean | null }> = [];
+  let from = 0;
+  const batchSize = 1000;
+  while (true) {
+    const { data: batch, error: errLog } = await supabase
+      .from("logs")
+      .select("id, karyawan_id, nama, status, waktu, isLate")
+      .gte("waktu", startWib)
+      .lte("waktu", endWib)
+      .order("id", { ascending: true })
+      .range(from, from + batchSize - 1);
+    if (errLog) return new Response(JSON.stringify({ error: errLog.message }), { status: 500 });
+    if (!batch || batch.length === 0) break;
+    logsPeriode.push(...batch);
+    if (batch.length < batchSize) break;
+    from += batchSize;
+  }
 
-  const { data: logsPeriode, error: errLog } = await supabase
-    .from("logs")
-    .select("karyawan_id, nama, status, waktu, isLate")
-    .gte("waktu", startUtc)
-    .lte("waktu", endUtc);
-  if (errLog) return new Response(JSON.stringify({ error: errLog.message }), { status: 500 });
+  // Ambil review manual dalam rentang tanggal dibuat (karena kolom period berformat teks seperti "April 2026")
+  const { data: allReviews } = await supabase
+    .from("performance_reviews")
+    .select("id, employee_id, kpi_score, period, created_at")
+    .gte("created_at", `${start}T00:00:00+07:00`)
+    .lte("created_at", `${end}T23:59:59+07:00`)
+    .order("id", { ascending: false });
+
+  const latestReviewByEmp = new Map<number, number>();
+  for (const r of allReviews || []) {
+    if (r.employee_id != null && !latestReviewByEmp.has(r.employee_id) && r.kpi_score != null) {
+      latestReviewByEmp.set(r.employee_id, Number(r.kpi_score));
+    }
+  }
 
   const results: Array<{ employee_id: number; status: string }> = [];
 
   for (const k of karyawan || []) {
-    const logsKaryawan = (logsPeriode || []).filter(
-      (l) => l.karyawan_id === k.id || l.nama?.trim().toLowerCase() === k.nama?.trim().toLowerCase()
+    const normNama = normalisasiNama(k.nama);
+    const logsKaryawan = logsPeriode.filter((l) =>
+      l.karyawan_id != null ? l.karyawan_id === k.id : normalisasiNama(l.nama) === normNama
     );
 
     // hadir: hari unik (buffer shift malam 4 jam) dengan status MASUK/BERANGKAT/DINAS LUAR
@@ -135,35 +181,23 @@ Deno.serve(async (req) => {
     for (const l of logsKaryawan) {
       const s = (l.status || "").toUpperCase();
       if (s.startsWith("MASUK") || s.startsWith("BERANGKAT") || s.startsWith("DINAS LUAR")) {
-        const d = new Date(new Date(l.waktu).getTime() - 4 * 3600000);
-        if (d.getUTCDay() !== 0) hariHadirSet.add(toISODate(d));
+        const wibDate = parseLogWaktuAsWIB(l.waktu);
+        const shifted = new Date(wibDate.getTime() - 4 * 3600000);
+        const dStr = toISODate(shifted);
+        if (shifted.getUTCDay() !== 0 && !holidaySet.has(dStr)) hariHadirSet.add(dStr);
       }
     }
     const hadir = hariHadirSet.size;
 
     const telat = logsKaryawan.filter((l) => {
       const s = (l.status || "").toUpperCase();
-      return (s.startsWith("MASUK") || s.startsWith("DINAS LUAR")) && l.isLate;
+      return (s.startsWith("MASUK") || s.startsWith("BERANGKAT") || s.startsWith("DINAS LUAR")) && l.isLate;
     }).length;
 
     const attendanceScore = totalHariKerja > 0 ? Math.min(100, (hadir / totalHariKerja) * 100) : 0;
-    // Diklem 0-100: kalau ada beberapa log MASUK/DINAS LUAR telat di hari yang
-    // sama (mis. absen dibetulkan admin), telat (dihitung per baris log) bisa
-    // lebih besar dari hadir (dihitung per hari unik) - jangan sampai skor jadi negatif.
     const punctualityScore = hadir > 0 ? Math.max(0, Math.min(100, ((hadir - telat) / hadir) * 100)) : 0;
 
-    // Skor manual terakhir (kalau ada) dari performance_reviews dalam periode ini
-    const { data: review } = await supabase
-      .from("performance_reviews")
-      .select("kpi_score")
-      .eq("employee_id", k.id)
-      .gte("period", start)
-      .lte("period", end)
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    const manualScore = review?.kpi_score != null ? Number(review.kpi_score) : null;
+    const manualScore = latestReviewByEmp.has(k.id) ? latestReviewByEmp.get(k.id)! : null;
     const finalScore =
       manualScore != null
         ? attendanceScore * 0.35 + punctualityScore * 0.25 + manualScore * 0.4

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     
     <!-- PWA / ADD TO HOME SCREEN ICONS -->
     <link rel="manifest" href="manifest.json">
@@ -12,6 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="KOBOI ESS">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#4f46e5">
     
     <title>KOBOI - Employee Self Service</title>
     <!-- Google Fonts: Outfit -->
@@ -32,15 +33,17 @@
                 <h1>ESS PORTAL</h1>
             </div>
             <p>Silakan masuk menggunakan NIK dan PIN Anda.</p>
-            <div class="form-group">
-                <label>NIK Karyawan</label>
-                <input type="text" id="loginNik" placeholder="KBI-XXXXXX">
-            </div>
-            <div class="form-group">
-                <label>PIN Absensi</label>
-                <input type="password" id="loginPin" placeholder="••••">
-            </div>
-            <button class="btn-login" onclick="loginEmployee()">MASUK KE PORTAL</button>
+            <form onsubmit="event.preventDefault(); loginEmployee();">
+                <div class="form-group">
+                    <label>NIK Karyawan</label>
+                    <input type="text" id="loginNik" placeholder="KBI-XXXXXX" autocomplete="username">
+                </div>
+                <div class="form-group">
+                    <label>PIN Absensi</label>
+                    <input type="password" id="loginPin" placeholder="••••" autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn-login">MASUK KE PORTAL</button>
+            </form>
             <div id="loginError" class="error-msg"></div>
             <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px;">
                 <a href="index.html" style="text-decoration: none; color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">← Kembali ke Menu Absensi</a>
@@ -57,16 +60,16 @@
                 <h1>KOBOI</h1>
             </div>
             <nav class="nav-menu">
-                <a href="#" class="nav-link active" onclick="switchTab('tabDashboard', event)">
+                <a href="#" class="nav-link active" aria-label="Dashboard" title="Dashboard" onclick="switchTab('tabDashboard', event)">
                     <i data-lucide="layout-dashboard"></i> <span>Dashboard</span>
                 </a>
-                <a href="#" class="nav-link" onclick="switchTab('tabPayslip', event)">
+                <a href="#" class="nav-link" aria-label="Slip Gaji" title="Slip Gaji" onclick="switchTab('tabPayslip', event)">
                     <i data-lucide="file-text"></i> <span>Slip Gaji</span>
                 </a>
-                <a href="#" class="nav-link" onclick="switchTab('tabLeave', event)">
+                <a href="#" class="nav-link" aria-label="Pengajuan Cuti" title="Pengajuan Cuti" onclick="switchTab('tabLeave', event)">
                     <i data-lucide="calendar-plus"></i> <span>Pengajuan Cuti</span>
                 </a>
-                <a href="#" class="nav-link" onclick="switchTab('tabPerformance', event)">
+                <a href="#" class="nav-link" aria-label="Performa Saya" title="Performa Saya" onclick="switchTab('tabPerformance', event)">
                     <i data-lucide="trending-up"></i> <span>Performa Saya</span>
                 </a>
             </nav>
@@ -86,6 +89,14 @@
                 <div class="user-info">
                     <h2 id="welcomeMsg">Selamat Datang, --</h2>
                     <p id="userDept">Departemen: --</p>
+                </div>
+                <div class="mobile-header-actions">
+                    <a href="index.html" class="mobile-action-btn" title="Kembali ke Absensi" aria-label="Kembali ke Absensi">
+                        <i data-lucide="arrow-left-circle"></i>
+                    </a>
+                    <button type="button" class="mobile-action-btn danger" onclick="logout()" title="Keluar Portal" aria-label="Keluar Portal">
+                        <i data-lucide="log-out"></i>
+                    </button>
                 </div>
             </header>
 
@@ -114,7 +125,7 @@
                         </div>
                     </div>
                     <!-- LIVE KPI VISUAL -->
-                    <div class="stat-card" style="background: linear-gradient(135deg, rgba(79, 70, 229, 0.2), rgba(79, 70, 229, 0.05)); border: 1px solid var(--primary); grid-column: span 2;">
+                    <div class="stat-card kpi-hero-card">
                         <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
                             <div style="display: flex; align-items: center; gap: 15px;">
                                 <div class="stat-icon" style="background: var(--primary); color: white;"><i data-lucide="zap"></i></div>

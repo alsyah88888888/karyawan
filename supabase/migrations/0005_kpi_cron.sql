@@ -46,12 +46,14 @@ select cron.schedule(
 );
 
 -- Bulanan: tanggal 1 jam 00:20 WIB = tanggal terakhir bulan sebelumnya 17:20 UTC
+-- Catatan: pada 17:20 UTC, `now() at time zone 'Asia/Jakarta'` SUDAH berada di
+-- jam 00:20 WIB tanggal 1 bulan baru — JANGAN ditambah `+ interval '1 day'`!
 select cron.schedule(
   'kpi-snapshot-monthly',
   '20 17 28-31 * *',
   $$
   select
-    case when (extract(day from ((now() at time zone 'Asia/Jakarta') + interval '1 day')) = 1) then
+    case when (extract(day from (now() at time zone 'Asia/Jakarta')) = 1) then
       net.http_post(
         url := 'https://ulmwpmzcaiuyubgehptt.supabase.co/functions/v1/compute-kpi-snapshots',
         headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', '<KPI_CRON_SECRET>'),

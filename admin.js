@@ -47,43 +47,48 @@ function syncCompanyDropdownOptions() {
       if (c && c !== "ALL") setComps.add(c);
     });
   }
-  const allComps = Array.from(setComps);
+  const restrictedAccess = (ADMIN_USER?.company_access && ADMIN_USER.company_access !== "ALL")
+    ? normalizeCompanyName(ADMIN_USER.company_access)
+    : null;
+  const allComps = restrictedAccess ? [restrictedAccess] : Array.from(setComps);
 
   // Sync #selectActiveCompany
   const selMain = document.getElementById("selectActiveCompany");
   if (selMain) {
-    const curVal = ACTIVE_COMPANY || "ALL";
-    let html = `<option value="ALL">🌐 Semua Perusahaan (Holding)</option>`;
+    const curVal = restrictedAccess || ACTIVE_COMPANY || "ALL";
+    let html = restrictedAccess ? "" : `<option value="ALL">🌐 Semua Perusahaan (Holding)</option>`;
     allComps.forEach(c => {
       let icon = "🏢";
       if (c.toLowerCase().includes("mitra")) icon = "🏪";
-      html += `<option value="${c}">${icon} ${c}</option>`;
+      html += `<option value="${escapeHtml(c)}">${icon} ${escapeHtml(c)}</option>`;
     });
     selMain.innerHTML = html;
     selMain.value = curVal;
+    selMain.disabled = Boolean(restrictedAccess);
   }
 
   // Sync #modalExpCompany
   const selModal = document.getElementById("modalExpCompany");
   if (selModal) {
-    const curVal = selModal.value || ACTIVE_COMPANY || "ALL";
-    let html = `<option value="ALL">🌐 Semua Perusahaan (Holding)</option>`;
+    const curVal = restrictedAccess || selModal.value || ACTIVE_COMPANY || "ALL";
+    let html = restrictedAccess ? "" : `<option value="ALL">🌐 Semua Perusahaan (Holding)</option>`;
     allComps.forEach(c => {
       let icon = "🏢";
       if (c.toLowerCase().includes("mitra")) icon = "🏪";
-      html += `<option value="${c}">${icon} ${c}</option>`;
+      html += `<option value="${escapeHtml(c)}">${icon} ${escapeHtml(c)}</option>`;
     });
     selModal.innerHTML = html;
     selModal.value = curVal;
+    selModal.disabled = Boolean(restrictedAccess);
   }
 
   // Sync #inpPerusahaan
   const selInp = document.getElementById("inpPerusahaan");
   if (selInp) {
-    const curVal = selInp.value;
+    const curVal = restrictedAccess || selInp.value;
     let html = "";
     allComps.forEach(c => {
-      html += `<option value="${c}">${c}</option>`;
+      html += `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`;
     });
     selInp.innerHTML = html;
     if (curVal) selInp.value = curVal;
@@ -94,10 +99,10 @@ function syncCompanyDropdownOptions() {
   if (selAdmin) {
     const curVal = selAdmin.value || "ALL";
     let html = `<option value="ALL">🌐 Semua Perusahaan (Holding)</option>`;
-    allComps.forEach(c => {
+    Array.from(setComps).forEach(c => {
       let icon = "🏢";
       if (c.toLowerCase().includes("mitra")) icon = "🏪";
-      html += `<option value="${c}">${icon} ${c}</option>`;
+      html += `<option value="${escapeHtml(c)}">${icon} ${escapeHtml(c)}</option>`;
     });
     selAdmin.innerHTML = html;
     selAdmin.value = curVal;
@@ -476,16 +481,16 @@ async function renderAuditLog() {
     .limit(200);
 
   if (error) {
-    body.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:2rem; color:var(--text-muted);">Gagal memuat data: ${error.message}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:2rem; color:var(--text-muted);">Gagal memuat data: ${escapeHtml(error.message)}</td></tr>`;
     return;
   }
 
   body.innerHTML = (data || []).map((l) => `
     <tr>
-      <td>${l.created_at ? new Date(l.created_at).toLocaleString("id-ID") : "-"}</td>
-      <td>${l.actor_name || "-"} <span style="color:var(--text-muted); font-size:0.7rem;">(${l.actor_type || "-"})</span></td>
-      <td>${l.action}</td>
-      <td style="color:var(--text-muted); font-size:0.8rem;">${l.details || "-"}</td>
+      <td>${l.created_at ? escapeHtml(new Date(l.created_at).toLocaleString("id-ID")) : "-"}</td>
+      <td>${escapeHtml(l.actor_name || "-")} <span style="color:var(--text-muted); font-size:0.7rem;">(${escapeHtml(l.actor_type || "-")})</span></td>
+      <td>${escapeHtml(l.action)}</td>
+      <td style="color:var(--text-muted); font-size:0.8rem;">${escapeHtml(l.details || "-")}</td>
     </tr>
   `).join("") || `<tr><td colspan="4" style="text-align:center; padding:2rem; color:var(--text-muted);">Belum ada aktivitas tercatat.</td></tr>`;
 }
@@ -602,7 +607,11 @@ function getFilteredLogs() {
 }
 
 // --- CORE SYNC ---
+let _syncRequestSeq = 0;
+
 async function syncData() {
+  const mySeq = ++_syncRequestSeq;
+
   // Set Default Periode: Seminggu Terakhir (H-7 s/d H-1)
   if (!document.getElementById("filterTglMulai").value) setPeriodeSemingguTerakhir();
   if (!document.getElementById("kpiFilterTglMulai").value) setPeriodeKPI('ini');
@@ -610,8 +619,8 @@ async function syncData() {
     const now = new Date();
     const start = new Date(now); start.setDate(now.getDate() - 7);
     const end = new Date(now); end.setDate(now.getDate() - 1);
-    document.getElementById("logFilterTglMulai").value = start.toISOString().split('T')[0];
-    document.getElementById("logFilterTglSelesai").value = end.toISOString().split('T')[0];
+    document.getElementById("logFilterTglMulai").value = toLocalISO(start).split('T')[0];
+    document.getElementById("logFilterTglSelesai").value = toLocalISO(end).split('T')[0];
   }
 
   // Inisialisasi default filter ekspor (Januari s/d Sekarang)
@@ -629,56 +638,64 @@ async function syncData() {
   try {
     const { data: dataKar, error: errK } = await supabaseClient.from("karyawan").select("*").order("nama", { ascending: true });
     if (errK) throw errK;
+    if (mySeq !== _syncRequestSeq) return; // Abaikan respons basi dari request sebelumnya
+
     KARYAWAN = dataKar || [];
     syncCompanyDropdownOptions();
 
-    // OPTIMASI: Deteksi filter mana yang aktif (Global vs Log Tab)
+    // OPTIMASI: Deteksi filter mana yang aktif (Global vs Log Tab vs Dashboard KPI)
     const isLogTab = document.getElementById("tabLog")?.style.display !== "none";
-    
-    const tglMulai = isLogTab 
-      ? document.getElementById("logFilterTglMulai")?.value 
-      : document.getElementById("filterTglMulai")?.value;
-      
-    const tglSelesai = isLogTab 
-      ? document.getElementById("logFilterTglSelesai")?.value 
-      : document.getElementById("filterTglSelesai")?.value;
+    const isDashTab = document.getElementById("tabDashboard")?.style.display !== "none";
+
+    let tglMulai = isLogTab
+      ? document.getElementById("logFilterTglMulai")?.value
+      : (isDashTab
+        ? (document.getElementById("kpiFilterTglMulai")?.value || document.getElementById("filterTglMulai")?.value)
+        : document.getElementById("filterTglMulai")?.value);
+
+    let tglSelesai = isLogTab
+      ? document.getElementById("logFilterTglSelesai")?.value
+      : (isDashTab
+        ? (document.getElementById("kpiFilterTglSelesai")?.value || document.getElementById("filterTglSelesai")?.value)
+        : document.getElementById("filterTglSelesai")?.value);
 
     if (tglMulai && tglSelesai) {
       const todayStr = toLocalISO(new Date()).split('T')[0];
-      const tglSelesaiEfektif = tglSelesai < todayStr ? todayStr : tglSelesai;
+      const tglSelesaiEfektif = (isDashTab && tglSelesai < todayStr) ? todayStr : tglSelesai;
 
-      // Ambil seluruh log dengan batch pagination agar tidak terpotong 1.000 limit Supabase
       const fetched = await fetchAllLogsInRange(tglMulai, tglSelesaiEfektif);
+      if (mySeq !== _syncRequestSeq) return;
       allLogs = fetched.sort((a, b) => new Date(b.waktu) - new Date(a.waktu));
     } else {
-      // Fallback: Ambil data 30 hari terakhir
       const now = new Date();
       const thirtyDaysAgo = new Date(now.getTime() - (30 * 24 * 60 * 60 * 1000));
       const fetched = await fetchAllLogsInRange(toLocalISO(thirtyDaysAgo).split('T')[0], toLocalISO(now).split('T')[0]);
+      if (mySeq !== _syncRequestSeq) return;
       allLogs = fetched.sort((a, b) => new Date(b.waktu) - new Date(a.waktu));
     }
 
-    // logs untuk tampilan tabel log
     logs = allLogs;
 
     refreshUI();
     showToast("Data berhasil disinkronkan", "success");
   } catch (e) {
-    showToast("Sync Gagal: " + e.message, "error");
+    if (mySeq === _syncRequestSeq) showToast("Sync Gagal: " + e.message, "error");
   } finally {
-    showLoading(false);
+    if (mySeq === _syncRequestSeq) showLoading(false);
   }
 }
 
 function refreshUI() {
   updateCompanyUI();
   renderStats();
-  renderLogTable();
-  renderKaryawanTable();
-  renderCEOTable();
-  renderVisualStats();
-  renderKPITable();
-  renderCalendar();
+  if (document.getElementById("tabDashboard")?.style.display !== "none") {
+    renderVisualStats();
+    renderKPITable();
+  }
+  if (document.getElementById("tabLog")?.style.display !== "none") renderLogTable();
+  if (document.getElementById("tabKaryawan")?.style.display !== "none") renderKaryawanTable();
+  if (document.getElementById("tabCEO")?.style.display !== "none") renderCEOTable();
+  if (document.getElementById("tabCalendar")?.style.display !== "none") renderCalendar();
   if (document.getElementById("tabLeave")?.style.display === "block") fetchLeaveRequests();
   if (document.getElementById("tabPerformance")?.style.display === "block") { fetchReviews(); loadKpiRollup("weekly"); }
 }
@@ -799,6 +816,17 @@ function renderVisualStats() {
 
 function switchTab(tab) {
   const tabs = ["tabDashboard", "tabLog", "tabKaryawan", "tabLeave", "tabPerformance", "tabCEO", "tabCalendar", "tabAccounts", "tabAudit"];
+  // Cek otorisasi modul & super_admin SEBELUM mengubah tampilan tab/sidebar
+  const tabModuleMap = { tabLeave: "leave_management", tabPerformance: "performance_kpi", tabCEO: "ceo_access" };
+  if (tabModuleMap[tab] && !isModuleEnabledForCurrentAdmin(tabModuleMap[tab])) {
+    showToast("Modul ini dimatikan untuk akun Anda oleh Super Admin", "error");
+    tab = "tabDashboard";
+  }
+  if ((tab === "tabAccounts" || tab === "tabAudit") && ADMIN_USER?.role !== "super_admin") {
+    showToast("Halaman ini khusus Super Admin", "error");
+    tab = "tabDashboard";
+  }
+
   tabs.forEach((t) => {
     const el = document.getElementById(t);
     if (el) el.style.display = t === tab ? "block" : "none";
@@ -808,20 +836,12 @@ function switchTab(tab) {
   const links = ["linkTabDashboard", "linkTabLog", "linkTabKaryawan", "linkTabLeave", "linkTabPerformance", "linkTabCEO", "linkTabCalendar", "linkTabAccounts", "linkTabAudit"];
   links.forEach(l => {
     const el = document.getElementById(l);
-    if (el) el.classList.toggle("active", l.includes(tab.replace('tab', '')));
+    if (el) el.classList.toggle("active", l === "link" + tab.charAt(0).toUpperCase() + tab.slice(1));
   });
 
-  const tabModuleMap = { tabLeave: "leave_management", tabPerformance: "performance_kpi", tabCEO: "ceo_access" };
-  if (tabModuleMap[tab] && !isModuleEnabledForCurrentAdmin(tabModuleMap[tab])) {
-    showToast("Modul ini dimatikan untuk akun Anda oleh Super Admin", "error");
-    tab = "tabDashboard";
-    tabs.forEach((t) => {
-      const el = document.getElementById(t);
-      if (el) el.style.display = t === tab ? "block" : "none";
-    });
-  }
-
+  if (tab === "tabDashboard") { renderVisualStats(); renderKPITable(); }
   if (tab === "tabLog" || tab === "tabKaryawan") syncData();
+  if (tab === "tabCEO") renderCEOTable();
   if (tab === "tabLeave") fetchLeaveRequests();
   if (tab === "tabPerformance") { fetchReviews(); loadKpiRollup("weekly"); }
   if (tab === "tabCalendar") renderCalendar();
@@ -835,6 +855,7 @@ function switchTab(tab) {
     else if (tab === "tabCEO") title.innerText = "Direksi / CEO Panel";
     else if (tab === "tabPerformance") title.innerText = "Penilaian Performa (KPI & OKR)";
     else if (tab === "tabLeave") title.innerText = "Inbox Pengajuan Cuti";
+    else if (tab === "tabCalendar") title.innerText = "Kalender & Hari Libur";
     else if (tab === "tabAccounts") title.innerText = "Manajemen Akun Admin";
     else if (tab === "tabAudit") title.innerText = "Audit Log";
     else title.innerText = "Manajemen Karyawan";
@@ -888,7 +909,7 @@ function renderKPITable() {
     } else if (attendanceRate >= 85 && lateCount <= 2) {
       statusLabel = "GOOD";
       statusClass = "badge-success";
-    } else if (attendanceRate >= 75 || lateCount <= 4) {
+    } else if (attendanceRate >= 75 && lateCount <= 4) {
       statusLabel = "AVERAGE";
       statusClass = "badge-warning";
     } else {
@@ -899,10 +920,10 @@ function renderKPITable() {
     htmlRows += `
       <tr>
         <td>
-          <div style="font-weight: 700;">${k.nama}</div>
-          <div style="font-size: 0.7rem; color: var(--text-muted);">${k.jabatan || "-"} <span style="color:var(--primary); font-weight:600;">(${getCompanyOfKaryawan(k)})</span></div>
+          <div style="font-weight: 700;">${escapeHtml(k.nama)}</div>
+          <div style="font-size: 0.7rem; color: var(--text-muted);">${escapeHtml(k.jabatan || "-")} <span style="color:var(--primary); font-weight:600;">(${escapeHtml(getCompanyOfKaryawan(k))})</span></div>
         </td>
-        <td><span class="badge" style="background: #f1f5f9; color: #475569;">${k.dept}</span></td>
+        <td><span class="badge" style="background: #f1f5f9; color: #475569;">${escapeHtml(k.dept || "-")}</span></td>
         <td>
           <div style="font-weight: 800; color: ${attendanceRate < 80 ? 'var(--danger)' : 'var(--text-main)'}">
             ${attendanceRate.toFixed(1)}%
@@ -1002,8 +1023,6 @@ async function batalkanIncentiveCEO(kId) {
   }
 }
 
-function toggleSidebar() { document.getElementById("sidebar").classList.toggle("active"); }
-
 function renderLogTable() {
   const body = document.getElementById("logTableBody");
   const searchInput = document.getElementById("logSearchInput")?.value.toLowerCase() || "";
@@ -1011,8 +1030,21 @@ function renderLogTable() {
   if (!body) return;
 
   let htmlRows = "";
-  const fLogs = getFilteredLogs();
+  const rawFilteredLogs = getFilteredLogs();
   const targetKaryawan = getFilteredKaryawan();
+
+  // Terapkan filter rentang tanggal aktif Tab Log Absensi agar tidak tercampur data di luar periode
+  const tglMulai = document.getElementById("logFilterTglMulai")?.value;
+  const tglSelesai = document.getElementById("logFilterTglSelesai")?.value;
+  let fLogs = rawFilteredLogs;
+  if (tglMulai && tglSelesai) {
+    const startDt = new Date(tglMulai + "T00:00:00");
+    const endDt = new Date(tglSelesai + "T23:59:59");
+    fLogs = rawFilteredLogs.filter(l => {
+      const w = new Date(l.waktu);
+      return w >= startDt && w <= endDt;
+    });
+  }
 
   // Filter logs berdasarkan input pencarian nama
   const filteredLogs = fLogs.filter(l => (l.nama || '').toLowerCase().includes(searchInput));
@@ -1031,7 +1063,6 @@ function renderLogTable() {
   });
 
   // Tentukan karyawan yang belum absen (Tidak Masuk)
-  const tglMulai = document.getElementById("logFilterTglMulai")?.value;
   const todayStr = toLocalISO(new Date()).split('T')[0];
   const activeDate = tglMulai || todayStr;
 
@@ -1040,13 +1071,22 @@ function renderLogTable() {
       .filter(l => isMasukStatus(l.status))
       .map(l => (l.nama || "").trim().toLowerCase())
   );
-
-  const absentEmployees = targetKaryawan.filter(k => 
-    !hadirNames.has((k.nama || "").trim().toLowerCase()) &&
-    (!searchInput || (k.nama || "").toLowerCase().includes(searchInput))
+  const explicitAbsentNames = new Set(
+    fLogs
+      .filter(l => {
+        const st = (l.status || "").toUpperCase();
+        return st.includes("TIDAK MASUK") || st.includes("ALPHA") || st.includes("IZIN") || st.includes("SAKIT") || st.includes("CUTI");
+      })
+      .map(l => (l.nama || "").trim().toLowerCase())
   );
 
-  const totalTidakMasuk = absentEmployees.length;
+  const absentEmployees = targetKaryawan.filter(k => {
+    const norm = (k.nama || "").trim().toLowerCase();
+    return !hadirNames.has(norm) && !explicitAbsentNames.has(norm) &&
+      (!searchInput || norm.includes(searchInput));
+  });
+
+  const totalTidakMasuk = targetKaryawan.filter(k => !hadirNames.has((k.nama || "").trim().toLowerCase())).length;
 
   // Update Summary Cards
   const totalEl = document.getElementById("logStatTotal");
@@ -1063,7 +1103,7 @@ function renderLogTable() {
   if (statusFilter === "TEPAT") {
     logsToRender = filteredLogs.filter(l => isMasukStatus(l.status) && !(l.isLate === true || l.isLate === "true" || l.is_late === true));
   } else if (statusFilter === "TELAT") {
-    logsToRender = filteredLogs.filter(l => (l.isLate === true || l.isLate === "true" || l.is_late === true));
+    logsToRender = filteredLogs.filter(l => isMasukStatus(l.status) && (l.isLate === true || l.isLate === "true" || l.is_late === true));
   } else if (statusFilter === "TIDAK_MASUK") {
     logsToRender = filteredLogs.filter(l => {
       const s = (l.status || "").toUpperCase();
@@ -1108,7 +1148,7 @@ function renderLogTable() {
             <div style="font-size:0.7rem; color:var(--text-muted); margin-top:2px;">Karyawan belum tap absen / Alpha untuk shift ini</div>
           </td>
           <td>
-            <button class="btn btn-primary btn-small" style="padding: 5px 12px; font-size: 0.75rem; background: #dc2626; border-color: #dc2626;" onclick="bukaInputManualKaryawan('${escapeHtml(k.nama)}', '${activeDate}')">
+            <button class="btn btn-primary btn-small" style="padding: 5px 12px; font-size: 0.75rem; background: #dc2626; border-color: #dc2626;" data-nama="${escapeHtml(k.nama)}" data-tgl="${escapeHtml(activeDate)}" onclick="bukaInputManualKaryawan(this.dataset.nama, this.dataset.tgl)">
               <i data-lucide="plus-circle" style="width:13px; height:13px; vertical-align:middle; margin-right:3px;"></i> Catat
             </button>
           </td>
@@ -1146,8 +1186,10 @@ function renderLogTable() {
     if (l.status && l.status.includes("[GPS:")) {
         const gpsMatch = l.status.match(/\[GPS:\s*([^\]]+)\]/);
         if (gpsMatch) {
-            const coords = gpsMatch[1];
-            gpsLink = `<a href="https://maps.google.com/?q=${coords}" target="_blank" style="display:inline-block; margin-top:4px; color:#2563eb; text-decoration:none; font-size:0.75rem; font-weight:700;"><i data-lucide="map-pin" style="width:12px; height:12px; vertical-align:middle;"></i> Buka di Maps</a>`;
+            const rawCoords = gpsMatch[1].trim();
+            if (/^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(rawCoords)) {
+                gpsLink = `<a href="https://maps.google.com/?q=${encodeURIComponent(rawCoords)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; margin-top:4px; color:#2563eb; text-decoration:none; font-size:0.75rem; font-weight:700;"><i data-lucide="map-pin" style="width:12px; height:12px; vertical-align:middle;"></i> Buka di Maps</a>`;
+            }
             displayStatus = l.status.replace(/\[GPS:.*?\]/, "").trim();
         }
     }
@@ -1270,7 +1312,7 @@ function renderKaryawanTable() {
   const filteredK = getFilteredKaryawan();
   filteredK.forEach((k) => {
     const d = hitungDetailGaji(k.gaji || 0, k.nama);
-    const kpi = calculateLiveKPI(d.hadir, d.telat);
+    const kpi = calculateLiveKPI(d.hadir, d.telat, d.totalHariKerja);
     const compName = getCompanyOfKaryawan(k);
 
     htmlRows += `
@@ -1278,22 +1320,22 @@ function renderKaryawanTable() {
         <td>
           <div style="display: flex; align-items: center; gap: 15px;">
             <div style="width: 48px; height: 48px; border-radius: 14px; overflow: hidden; border: 2.5px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.1); background: #f1f5f9; flex-shrink: 0;">
-              <img src="${getEmployeeAvatar(k)}" 
-                   onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(k.nama)}&background=4f46e5&color=fff&bold=true'"
+              <img src="${escapeHtml(getEmployeeAvatar(k))}" 
+                   onerror="this.onerror=null; this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(k.nama || '')}&background=4f46e5&color=fff&bold=true'"
                    style="width: 100%; height: 100%; object-fit: cover;">
             </div>
             <div>
-              <div style="font-weight: 800; color: var(--sidebar-bg); font-size: 0.95rem;">${k.nama}</div>
+              <div style="font-weight: 800; color: var(--sidebar-bg); font-size: 0.95rem;">${escapeHtml(k.nama)}</div>
               <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-                <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">ID: ${k.nik}</span>
-                <span class="badge" style="font-size: 0.65rem; padding: 2px 6px; background: #e0e7ff; color: #4338ca; font-weight: 700;">${compName}</span>
+                <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">ID: ${escapeHtml(k.nik || "-")}</span>
+                <span class="badge" style="font-size: 0.65rem; padding: 2px 6px; background: #e0e7ff; color: #4338ca; font-weight: 700;">${escapeHtml(compName)}</span>
               </div>
             </div>
           </div>
         </td>
         <td>
           <div style="display: flex; flex-direction: column;">
-            <span style="font-weight: 700; color: var(--text-main); font-size: 0.85rem;">${k.jabatan || k.dept}</span>
+            <span style="font-weight: 700; color: var(--text-main); font-size: 0.85rem;">${escapeHtml(k.jabatan || k.dept || "-")}</span>
             <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px;">
               <div style="width: 6px; height: 6px; border-radius: 50%; background: ${d.hadir >= d.totalHariKerja ? 'var(--success)' : 'var(--warning)'}"></div>
               <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Hadir: <strong>${d.hadir}</strong> / ${d.totalHariKerja}</span>
@@ -1307,7 +1349,7 @@ function renderKaryawanTable() {
         </td>
         <td>
           <div style="font-weight: 800; color: var(--sidebar-bg);">Rp ${Math.floor(d.gapok).toLocaleString("id-ID")}</div>
-          <div style="font-size: 0.65rem; color: var(--text-muted);">${d.keteranganGapok ? `<span style="color:#4f46e5; font-weight:700;">${escapeHtml(d.keteranganGapok)}</span><br>` : ''}${k.rekening || "No Acc"}</div>
+          <div style="font-size: 0.65rem; color: var(--text-muted);">${d.keteranganGapok ? `<span style="color:#4f46e5; font-weight:700;">${escapeHtml(d.keteranganGapok)}</span><br>` : ''}${escapeHtml(k.rekening || "No Acc")}</div>
         </td>
         <td style="color: var(--success); font-weight: 900; font-size: 1rem; letter-spacing: -0.5px;">
           Rp ${Math.floor(d.thp).toLocaleString("id-ID")}
@@ -1377,6 +1419,16 @@ function getWIBThreshold(dateObj, targetHour) {
   return new Date(`${y}-${m}-${d}T${String(targetHour).padStart(2, '0')}:00:00+07:00`);
 }
 
+function getHariIndonesia(dateObj) {
+  const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  return hari[dateObj.getDay()];
+}
+
+function isHolidayDate(dateStr) {
+  if (!dateStr || !Array.isArray(DAFTAR_LIBUR) || DAFTAR_LIBUR.length === 0) return false;
+  return DAFTAR_LIBUR.some(h => h.tgl === dateStr);
+}
+
 function hitungHariKerjaEfektif(startStr, endStr) {
   if (!startStr || !endStr) return 22; // Fallback
   let start = new Date(startStr + "T00:00:00");
@@ -1384,7 +1436,8 @@ function hitungHariKerjaEfektif(startStr, endStr) {
   let count = 0;
   let cur = new Date(start);
   while (cur <= end) {
-    if (cur.getDay() !== 0) count++; // 0 = Minggu, skip Minggu
+    const curStr = toLocalISO(cur).split("T")[0];
+    if (cur.getDay() !== 0 && !isHolidayDate(curStr)) count++; // Skip Minggu & Hari Libur Nasional
     cur.setDate(cur.getDate() + 1);
   }
   return count;
@@ -1578,7 +1631,7 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
   let jumlahMinggu = 1;
   if (weeklyScheme && tglMulai && tglSelesai) {
     const startD = new Date(tglMulai + "T00:00:00");
-    const endD = new Date(tglSelesai + "T23:59:59");
+    const endD = new Date(tglSelesai + "T00:00:00");
     const diffDays = Math.max(1, Math.round((endD.getTime() - startD.getTime()) / (1000 * 60 * 60 * 24)) + 1);
 
     if (diffDays >= 11) {
@@ -1602,30 +1655,34 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
     .filter((l) => (l.nama || '').trim().toLowerCase() === targetNama)
     .sort((a, b) => new Date(a.waktu) - new Date(b.waktu));
 
-  // --- FILTER TANGGAL ---
+  // --- FILTER TANGGAL (+4 jam buffer ke hari berikutnya agar absen pulang lewat tengah malam ikut terbaca) ---
   if (tglMulai && tglSelesai) {
     const start = new Date(tglMulai + "T00:00:00");
     const end = new Date(tglSelesai + "T23:59:59");
+    const endWithBuffer = new Date(end.getTime() + 4 * 3600000);
     dataLogKaryawan = dataLogKaryawan.filter(l => {
       const w = new Date(l.waktu);
+      const s = (l.status || '').toUpperCase();
+      if (s.startsWith('PULANG')) return w >= start && w <= endWithBuffer;
       return w >= start && w <= end;
     });
   }
 
   const getShiftDateStr = (dateObj) => {
-    // Buffer 4 jam: Absen dini hari dianggap hari sebelumnya
+    // Buffer 4 jam: Absen dini hari dianggap hari sebelumnya (WIB lokal)
     const d = new Date(dateObj.getTime() - 4 * 3600000);
-    return d.toISOString().split('T')[0];
+    return toLocalISO(d).split('T')[0];
   };
   const hariHadir = [...new Set(
     dataLogKaryawan
       .filter(l => {
-        const s = l.status.toUpperCase();
+        const s = (l.status || '').toUpperCase();
         return s.startsWith('MASUK') || s.startsWith('BERANGKAT') || s.startsWith('DINAS LUAR');
       })
       .map(l => {
         const d = new Date(new Date(l.waktu).getTime() - 4 * 3600000);
-        return d.getDay() !== 0 ? toLocalISO(d).split('T')[0] : null;
+        const dStr = toLocalISO(d).split('T')[0];
+        return (d.getDay() !== 0 && !isHolidayDate(dStr)) ? dStr : null;
       })
       .filter(d => d !== null)
   )].length;
@@ -1636,25 +1693,34 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
     (k.dept || '').toUpperCase().includes('ADMIN')
   );
 
-  let totalLembur = 0;
+  const lemburPerHari = {};
   let totalJamKerja = 0; // Tambahan kalkulasi Total Jam Kerja Riil
   let i = 0;
   while (i < dataLogKaryawan.length) {
     const l = dataLogKaryawan[i];
-    const statusUpper = l.status.toUpperCase();
+    const statusUpper = (l.status || '').toUpperCase();
     if (statusUpper.startsWith('MASUK') || statusUpper.startsWith('BERANGKAT') || statusUpper.startsWith('DINAS LUAR')) {
       const actualMasuk = new Date(l.waktu);
+      const shiftKey = getShiftDateStr(actualMasuk);
       const thresholdMasuk = getWIBThreshold(actualMasuk, STANDAR_MASUK);
-      let lemburHariIni = 0; // Akumulasi lembur khusus untuk shift/hari ini
+      let lemburShift = 0;
 
-      if (actualMasuk < thresholdMasuk) {
+      // Lembur pagi hanya untuk masuk di jam wajar (>= 04:00) sebelum 09:00
+      if (actualMasuk.getHours() >= 4 && actualMasuk < thresholdMasuk) {
         let jamPagi = (thresholdMasuk - actualMasuk) / (1000 * 60 * 60);
-        if (jamPagi > 0) lemburHariIni += jamPagi;
+        if (jamPagi > 0) lemburShift += jamPagi;
       }
       let shiftEnd = null;
       let j = i + 1;
-      while (j < dataLogKaryawan.length && dataLogKaryawan[j].status.toUpperCase().startsWith('PULANG')) {
-        shiftEnd = new Date(dataLogKaryawan[j].waktu);
+      while (j < dataLogKaryawan.length && (dataLogKaryawan[j].status || '').toUpperCase().startsWith('PULANG')) {
+        const candidateEnd = new Date(dataLogKaryawan[j].waktu);
+        const durasiJam = (candidateEnd - actualMasuk) / (1000 * 60 * 60);
+        // Hanya pasangkan PULANG yang masih dalam 1 shift valid (<= 24 jam)
+        if (durasiJam > 0 && durasiJam <= 24) {
+          shiftEnd = candidateEnd;
+        } else {
+          break;
+        }
         j++;
       }
       // Penentuan Standar Pulang Dinamis Berdasarkan Departemen
@@ -1665,31 +1731,30 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
       const currentStdPulang = isOffice ? 18 : 17; // Office/Finance/Admin 9 jam (18:00), Operasional 8 jam (17:00)
 
       if (shiftEnd) {
-        // Kalkulasi Total Jam Kerja (Dari Masuk hingga Pulang)
         let durasiShift = (shiftEnd - actualMasuk) / (1000 * 60 * 60);
-        if (durasiShift > 0) totalJamKerja += durasiShift;
+        if (durasiShift > 0 && durasiShift <= 24) totalJamKerja += durasiShift;
 
-        // Kalkulasi Lembur Sore
         const thresholdPulang = getWIBThreshold(actualMasuk, currentStdPulang);
         let jamSore = (shiftEnd - thresholdPulang) / (1000 * 60 * 60);
-        if (jamSore > 0) lemburHariIni += jamSore;
-        
+        if (jamSore > 0) lemburShift += jamSore;
+
         i = j;
       } else { i++; }
 
-      // ATURAN KHUSUS JABATAN ADMIN: DIBATASI MAKSIMAL 1 JAM LEMBUR PER HARI
-      if (isAdminRole && lemburHariIni > 1) {
-        lemburHariIni = 1;
-      }
-
-      totalLembur += lemburHariIni;
+      lemburPerHari[shiftKey] = (lemburPerHari[shiftKey] || 0) + lemburShift;
     } else { i++; }
   }
+
+  let totalLembur = 0;
+  Object.values(lemburPerHari).forEach((jamHari) => {
+    // ATURAN KHUSUS JABATAN ADMIN: DIBATASI MAKSIMAL 1 JAM LEMBUR PER HARI (bukan per log)
+    totalLembur += isAdminRole ? Math.min(jamHari, 1) : jamHari;
+  });
 
   // --- LOGIKA LEMBUR SESUAI GAJI & JABATAN (Pembulatan 0.1 Jam) ---
   let uangLembur = 0;
   const adjJam = k ? (parseFloat(k.lembur_adj) || 0) : 0;
-  let jamLemburFinal = totalLembur + adjJam; // Terapkan penyesuaian manual
+  let jamLemburFinal = Math.max(0, totalLembur + adjJam); // Clamp >= 0 agar adj negatif tidak memotong THP
   let jamLemburBulat = jamLemburFinal;
 
   // CEK APAKAH LEMBUR AKTIF UNTUK KARYAWAN INI
@@ -1711,18 +1776,14 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
   }
 
   // --- TOTAL SALARY ---
-  // Pakai startsWith MASUK/DINAS LUAR (bukan === 'MASUK' saja): status "DINAS
-  // LUAR" yang telat juga harus terhitung, sama seperti hariHadir di atas
-  // sudah menghitungnya benar - sebelumnya karyawan Dinas Luar yang telat
-  // tidak pernah tercatat telat di sini.
   const telatCount = dataLogKaryawan.filter(l => {
     const s = (l.status || '').toUpperCase();
-    return (s.startsWith('MASUK') || s.startsWith('DINAS LUAR')) && l.isLate;
+    return (s.startsWith('MASUK') || s.startsWith('BERANGKAT') || s.startsWith('DINAS LUAR')) && l.isLate;
   }).length;
 
-  // --- TOTAL SALARY ---
   const uangHKE = hariHadir * hkeRate;
-  const thp = gapokEfektif + uangHKE + incentive + incentiveLuar + uangLembur - pinjaman - pph21;
+  const totalPotongan = pinjaman + pph21;
+  const thp = gapokEfektif + uangHKE + incentive + incentiveLuar + uangLembur - totalPotongan;
 
   let keteranganGapok = "";
   if (weeklyScheme && jumlahMinggu > 1) {
@@ -1740,7 +1801,7 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
     hadir: hariHadir,
     telat: telatCount,
     totalHariKerja,
-    totalJamKerja: Math.round(totalJamKerja * 10) / 10, // Dibulatkan 1 desimal
+    totalJamKerja: Math.round(totalJamKerja * 10) / 10,
     totalLembur: jamLemburBulat.toFixed(1),
     tarifLembur,
     keteranganTarifLembur,
@@ -1749,22 +1810,23 @@ function hitungDetailGaji(gapok, namaKaryawan, customStart = null, customEnd = n
     incentiveLuar,
     pinjaman,
     pph21,
+    totalPotongan,
     thp: thp > 0 ? thp : 0
   };
 }
 
-function calculateLiveKPI(hadir, telat) {
-  const totalHariKerja = 22;
-  const attendanceScore = (hadir / totalHariKerja) * 100;
-  const punctualityScore = hadir > 0 ? ((hadir - telat) / hadir) * 100 : 0;
-  const finalScore = (attendanceScore * 0.6) + (punctualityScore * 0.4);
+function calculateLiveKPI(hadir, telat, totalHariKerja = 22) {
+  const denom = Math.max(1, totalHariKerja || 22);
+  const attendanceScore = Math.max(0, Math.min(100, (hadir / denom) * 100));
+  const punctualityScore = hadir > 0 ? Math.max(0, Math.min(100, ((hadir - telat) / hadir) * 100)) : 0;
+  const finalScore = Math.max(0, Math.min(100, (attendanceScore * 0.6) + (punctualityScore * 0.4)));
 
   let grade = "C";
   let color = "#ef4444";
   if (finalScore >= 85) { grade = "A"; color = "#10b981"; }
   else if (finalScore >= 70) { grade = "B"; color = "#f59e0b"; }
 
-  return { score: finalScore > 100 ? 100 : finalScore, grade, color };
+  return { score: finalScore, grade, color };
 }
 
 function cetakSlip(idOrIndex) {
@@ -1772,7 +1834,7 @@ function cetakSlip(idOrIndex) {
   if (typeof idOrIndex === "object" && idOrIndex !== null) {
     k = idOrIndex;
   } else if (typeof idOrIndex === "string" || typeof idOrIndex === "number") {
-    k = KARYAWAN.find(x => String(x.id) === String(idOrIndex)) || KARYAWAN[idOrIndex];
+    k = KARYAWAN.find(x => String(x.id) === String(idOrIndex));
   }
   if (!k) return;
 
@@ -1922,6 +1984,10 @@ function cetakSlip(idOrIndex) {
   `;
 
   const win = window.open('', '_blank');
+  if (!win) {
+    showToast("Pop-up diblokir browser! Izinkan pop-up untuk mencetak slip gaji.", "error");
+    return;
+  }
   win.document.write(html);
   win.document.close();
 }
@@ -2168,6 +2234,7 @@ async function kirimSlipOtomatis(k, { silent = false } = {}) {
 
     const { data: fnRes, error: fnErr } = await supabaseClient.functions.invoke("send-salary-report", {
       body: {
+        employeeId: k.id,
         nama: k.nama,
         nomor_wa: k.nomor_wa,
         imageUrl: pub.publicUrl,
@@ -2272,14 +2339,26 @@ function escapeHtml(str) {
 }
 
 function showLoading(show) {
-  document.getElementById("loadingOverlay").style.display = show ? "flex" : "none";
+  const overlay = document.getElementById("loadingOverlay");
+  if (!overlay) return;
+  const textEl = overlay.querySelector("p");
+  if (typeof show === "string") {
+    overlay.style.display = "flex";
+    if (textEl) textEl.textContent = show;
+  } else {
+    overlay.style.display = show ? "flex" : "none";
+    if (!show && textEl) textEl.textContent = "Memproses data...";
+  }
 }
 
 function showToast(msg, type = "info") {
   const container = document.getElementById("toastContainer");
+  if (!container) return;
   const t = document.createElement("div");
   t.className = `toast ${type}`;
-  t.innerHTML = `<span>${msg}</span>`;
+  const span = document.createElement("span");
+  span.textContent = String(msg ?? "");
+  t.appendChild(span);
   container.appendChild(t);
   setTimeout(() => t.remove(), 4000);
 }
@@ -2318,6 +2397,7 @@ function notifikasiCEOPayroll(deptFilter = "ALL") {
     rincianKaryawan += `${count}. *${k.nama}* (${k.dept} - ${getCompanyOfKaryawan(k)})\n`;
     rincianKaryawan += `   - GAJI POKOK: Rp ${Math.floor(d.gapok).toLocaleString('id-ID')}\n`;
     rincianKaryawan += `   - PINJAMAN KANTOR: Rp ${Math.floor(d.pinjaman).toLocaleString('id-ID')}\n`;
+    if (d.pph21 > 0) rincianKaryawan += `   - POTONGAN PPH21: Rp ${Math.floor(d.pph21).toLocaleString('id-ID')}\n`;
     rincianKaryawan += `   - HKE (${d.hadir} hari): Rp ${Math.floor(d.uangHKE).toLocaleString('id-ID')}\n`;
     rincianKaryawan += `   - INCENTIVE: Rp ${insentifVal.toLocaleString('id-ID')} ${isApproved ? '✅' : '❌'}\n`;
     rincianKaryawan += `   - INCENTIVE (LK/NGINAP): Rp ${Math.floor(d.incentiveLuar || 0).toLocaleString('id-ID')}\n`;
@@ -2395,8 +2475,12 @@ function previewFotoKaryawanInput(event) {
 
 async function simpanKaryawan() {
   const id = document.getElementById("editKaryawanId").value;
-  const targetPerusahaan = document.getElementById("inpPerusahaan")?.value || "PT. Kola Borasi Indonesia";
-  const customTarifLembur = parseFloat(document.getElementById("inpTarifLembur")?.value);
+  let targetPerusahaan = document.getElementById("inpPerusahaan")?.value || "PT. Kola Borasi Indonesia";
+  if (ADMIN_USER?.company_access && ADMIN_USER.company_access !== "ALL") {
+    targetPerusahaan = normalizeCompanyName(ADMIN_USER.company_access);
+  }
+  const customTarifLemburRaw = (document.getElementById("inpTarifLembur")?.value || "").trim();
+  const customTarifLembur = parseFloat(customTarifLemburRaw);
 
   const data = {
     nama: document.getElementById("inpNama").value.toUpperCase(),
@@ -2418,12 +2502,9 @@ async function simpanKaryawan() {
     status_ptkp: document.getElementById("inpPtkp").value,
     npwp: document.getElementById("inpNpwp").value,
     pinjaman: parseFloat(document.getElementById("inpPinjaman").value) || 0,
-    pph21: parseFloat(document.getElementById("inpPph21").value) || 0
+    pph21: parseFloat(document.getElementById("inpPph21").value) || 0,
+    tarif_lembur: (!isNaN(customTarifLembur) && customTarifLembur > 0) ? customTarifLembur : null
   };
-
-  if (!isNaN(customTarifLembur) && customTarifLembur > 0) {
-    data.tarif_lembur = customTarifLembur;
-  }
 
   if (!data.nama || !data.gaji) return alert("Harap isi Nama dan Gaji Pokok!");
 
@@ -2574,7 +2655,7 @@ function setPeriodeKPI(type) {
   const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
-  const fmt = (d) => d.toISOString().split('T')[0];
+  const fmt = (d) => toLocalISO(d).split('T')[0];
 
   const inpStart = document.getElementById("kpiFilterTglMulai");
   const inpEnd = document.getElementById("kpiFilterTglSelesai");
@@ -2623,8 +2704,8 @@ function exportKPIReport() {
     let statusColor = "#10b981";
     if (rate >= 95 && lateCount === 0) { statusLabel = "EXCELLENT"; statusColor = "#4f46e5"; }
     else if (rate >= 85 && lateCount <= 2) { statusLabel = "GOOD"; statusColor = "#10b981"; }
-    else if (rate >= 75 || lateCount <= 4) { statusLabel = "AVERAGE"; statusColor = "#f59e0b"; }
-    else { statusLabel = "POOR"; statusColor = "#ef4444"; }
+    else if (rate >= 75 && lateCount <= 4) { statusLabel = "AVERAGE"; statusColor = "#f59e0b"; }
+    else { statusLabel = "NEED IMPROVEMENT"; statusColor = "#ef4444"; }
 
     return { ...k, d, rate, lateCount, statusLabel, statusColor };
   });
@@ -2713,8 +2794,11 @@ function exportKPIReport() {
   };
 
   html2pdf().set(opt).from(element).save().then(() => {
-    showLoading(false);
     showToast("Laporan Satu Halaman Berhasil", "success");
+  }).catch((err) => {
+    showToast("Gagal membuat PDF KPI: " + (err?.message || err), "error");
+  }).finally(() => {
+    showLoading(false);
   });
 }
 
@@ -2724,7 +2808,7 @@ function bukaModalEdit(id) {
   document.getElementById("editLogId").value = log.id;
   document.getElementById("editNama").value = log.nama;
   document.getElementById("editStatus").value = log.status;
-  document.getElementById("editWaktu").value = new Date(log.waktu).toISOString().slice(0, 16);
+  document.getElementById("editWaktu").value = toLocalISO(new Date(log.waktu)).slice(0, 16);
   const editKet = document.getElementById("editKeterangan");
   if (editKet) editKet.value = log.keterangan || "";
   document.getElementById("modalEditAbsen").style.display = "flex";
@@ -2739,6 +2823,8 @@ async function simpanPerubahanAbsen() {
   const keteranganBaru = document.getElementById("editKeterangan")?.value?.trim() || null;
   let telat = false;
   const tglBaru = new Date(waktuBaru);
+  if (isNaN(tglBaru.getTime())) return showToast("Format waktu tidak valid!", "error");
+
   // Gunakan toleransi 09:15 untuk status masuk / dinas luar / berangkat
   const statusUpper = (status || "").toUpperCase();
   if (statusUpper.startsWith("MASUK") || statusUpper.startsWith("DINAS LUAR") || statusUpper.startsWith("BERANGKAT")) {
@@ -2748,27 +2834,39 @@ async function simpanPerubahanAbsen() {
   }
   const updatePayload = {
     status,
-    waktu: tglBaru.toISOString(),
+    waktu: toLocalISO(tglBaru),
     isLate: telat,
     keterangan: keteranganBaru
   };
   showLoading(true);
-  const { error } = await supabaseClient.from("logs").update(updatePayload).eq("id", id);
-  showLoading(false);
-  if (!error) {
-    showToast("Log absensi berhasil diperbarui!", "success");
-    hideEditModal();
-    syncData();
-  } else {
-    showToast("Gagal menyimpan perubahan: " + error.message, "error");
+  try {
+    let { error } = await supabaseClient.from("logs").update(updatePayload).eq("id", id);
+    if (error && error.message && error.message.includes("keterangan")) {
+      delete updatePayload.keterangan;
+      const retry = await supabaseClient.from("logs").update(updatePayload).eq("id", id);
+      error = retry.error;
+    }
+    if (!error) {
+      showToast("Log absensi berhasil diperbarui!", "success");
+      logAudit("Edit Log Absen", `logs.id=${id} -> ${status} (${updatePayload.waktu})`);
+      hideEditModal();
+      syncData();
+    } else {
+      showToast("Gagal menyimpan perubahan: " + error.message, "error");
+    }
+  } finally {
+    showLoading(false);
   }
 }
 
 function zoomFoto(url) {
   const v = document.createElement("div");
-  v.style = "position:fixed;inset:0;background:rgba(0,0,0,0.9);display:flex;justify-content:center;align-items:center;z-index:9999;cursor:pointer;";
+  v.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.9);display:flex;justify-content:center;align-items:center;z-index:9999;cursor:pointer;";
   v.onclick = () => v.remove();
-  v.innerHTML = `<img src="${url}" style="max-width:90%; max-height:90%; border-radius:12px;">`;
+  const img = document.createElement("img");
+  img.src = url;
+  img.style.cssText = "max-width:90%; max-height:90%; border-radius:12px;";
+  v.appendChild(img);
   document.body.appendChild(v);
 }
 
@@ -2777,24 +2875,38 @@ async function fetchAllLogsInRange(startDateStr, endDateStr, onProgress = null) 
   let allResults = [];
   let from = 0;
   const batchSize = 1000;
-  
-  // Kecualikan kolom 'foto' (base64) agar transfer data ultra-ringan & cepat (<3 detik untuk 5.500+ log)
-  const selectCols = "id, nama, dept, waktu, status, isLate, is_late, keterangan, latitude, longitude, karyawan_id";
+
+  // Tambah buffer +4 jam ke hari berikutnya agar absen pulang shift malam tetap terbaca
+  let endBoundStr = endDateStr ? `${endDateStr}T23:59:59` : null;
+  if (endDateStr) {
+    const nextDay = new Date(`${endDateStr}T00:00:00`);
+    nextDay.setDate(nextDay.getDate() + 1);
+    endBoundStr = `${toLocalISO(nextDay).split("T")[0]}T03:59:59`;
+  }
+
+  // Gunakan kolom kanonik 'isLate' (fallback aman jika kolom optional belum dimigrasi)
+  let selectCols = "id, nama, dept, waktu, status, isLate, keterangan, latitude, longitude, karyawan_id";
+  const fallbackCols = "id, nama, dept, waktu, status, isLate, karyawan_id";
 
   while (true) {
     let q = supabaseClient
       .from("logs")
       .select(selectCols)
       .order("waktu", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + batchSize - 1);
 
-    if (startDateStr && endDateStr) {
-      q = q.gte("waktu", `${startDateStr}T00:00:00`).lte("waktu", `${endDateStr}T23:59:59`);
+    if (startDateStr && endBoundStr) {
+      q = q.gte("waktu", `${startDateStr}T00:00:00`).lte("waktu", endBoundStr);
     } else if (startDateStr) {
       q = q.gte("waktu", `${startDateStr}T00:00:00`);
     }
 
-    const { data, error } = await q;
+    let { data, error } = await q;
+    if (error && selectCols !== fallbackCols && /column|does not exist/i.test(error.message || "")) {
+      selectCols = fallbackCols;
+      continue;
+    }
     if (error) {
       console.error("Error fetching logs batch:", error);
       throw error;
@@ -2859,6 +2971,8 @@ function onQuickBulanChange(val) {
   const logSelesai = document.getElementById("logFilterTglSelesai");
   if (logMulai) logMulai.value = startStr;
   if (logSelesai) logSelesai.value = endStr;
+
+  syncData();
 }
 
 function syncExportDatesToFilter() {
@@ -3206,9 +3320,12 @@ async function jalankanTarikanExcel(customParams = {}) {
         "UANG LEMBUR (RP)": d.uangLembur || 0,
         "GAJI POKOK (RP)": Math.floor(d.gapok || 0),
         "KETERANGAN SKEMA GAJI": d.keteranganGapok || (d.isWeeklyScheme ? "Mingguan" : "Bulanan"),
+        "UANG HKE (RP)": Math.floor(d.uangHKE || 0),
         "INCENTIVE CEO (RP)": d.incentive || 0,
         "INCENTIVE LUAR (RP)": d.incentiveLuar || 0,
-        "POTONGAN PINJAMAN (RP)": Math.floor(d.totalPotongan || d.pinjaman || 0),
+        "POTONGAN PINJAMAN (RP)": Math.floor(d.pinjaman || 0),
+        "POTONGAN PPH 21 (RP)": Math.floor(d.pph21 || 0),
+        "TOTAL POTONGAN (RP)": Math.floor(d.totalPotongan || 0),
         "TOTAL GAJI BERSIH / THP (RP)": Math.floor(d.thp || 0)
       };
     });
@@ -3223,11 +3340,6 @@ async function jalankanTarikanExcel(customParams = {}) {
     const getShiftDateStrExport = (dateObj) => {
       const d = new Date(dateObj.getTime() - 4 * 3600000);
       return d.toLocaleDateString("id-ID");
-    };
-
-    const getHariIndonesia = (dateObj) => {
-      const hari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-      return hari[dateObj.getDay()];
     };
 
     const logGroups = {};
@@ -3247,7 +3359,7 @@ async function jalankanTarikanExcel(customParams = {}) {
         const l = userLogs[i];
         const waktu = new Date(l.waktu);
         let jamLembur = 0;
-        const statusUpper = l.status.toUpperCase();
+        const statusUpper = (l.status || "").toUpperCase();
 
         const karObj = KARYAWAN.find(x => (x.nama || "").trim().toLowerCase() === (l.nama || "").trim().toLowerCase());
         const compName = karObj ? getCompanyOfKaryawan(karObj) : (targetCompany !== "ALL" ? targetCompany : "-");
@@ -3268,11 +3380,13 @@ async function jalankanTarikanExcel(customParams = {}) {
           const currentStdPulangExport = isOffice ? 18 : 17;
 
           let j = i + 1;
-          while (j < userLogs.length && userLogs[j].status.toUpperCase().startsWith("PULANG")) {
+          while (j < userLogs.length && (userLogs[j].status || "").toUpperCase().startsWith("PULANG")) {
+            const durasiCheck = (new Date(userLogs[j].waktu) - actualMasuk) / (1000 * 60 * 60);
+            if (durasiCheck <= 0 || durasiCheck > 24) break;
             j++;
           }
 
-          if (actualMasuk < thresholdMasuk) {
+          if (actualMasuk.getHours() >= 4 && actualMasuk < thresholdMasuk) {
             jamLembur = (thresholdMasuk - actualMasuk) / (1000 * 60 * 60);
           }
 
@@ -3303,8 +3417,9 @@ async function jalankanTarikanExcel(customParams = {}) {
           }
 
           const lateInfo = hitungDetailKeterlambatan(l);
-          const tarifLemburKaryawan = getTarifLemburKaryawan(karObj);
-          const uangLemburPagi = Math.round(lemburPagiVal * tarifLemburKaryawan);
+          const isLemburAktifKar = isAdminRole ? true : (karObj ? (karObj.is_lembur !== false) : true);
+          const tarifLemburKaryawan = isLemburAktifKar ? getTarifLemburKaryawan(karObj) : 0;
+          const uangLemburPagi = isLemburAktifKar ? Math.round(lemburPagiVal * tarifLemburKaryawan) : 0;
 
           dataLogs.push({
             "NO": logSeq++,
@@ -3482,13 +3597,16 @@ async function jalankanTarikanExcel(customParams = {}) {
         }
 
         const isSunday = dateObj.getDay() === 0;
+        const isLiburNasional = isHolidayDate(curDateStr);
 
-        if (presentDays.has(curDateStr)) {
+        if (curDateStr < tglMulai || curDateStr > tglSelesai) {
+          row[`TGL_${dayStr}`] = "";
+        } else if (presentDays.has(curDateStr)) {
           row[`TGL_${dayStr}`] = "H";
           countHadir++;
         } else if (leaveDays[curDateStr]) {
           row[`TGL_${dayStr}`] = leaveDays[curDateStr];
-        } else if (isSunday) {
+        } else if (isSunday || isLiburNasional) {
           row[`TGL_${dayStr}`] = "L";
           countLibur++;
         } else if (curDateStr <= todayDateOnly) {
@@ -3538,7 +3656,7 @@ async function jalankanTarikanExcel(customParams = {}) {
 
       while (cur <= endD) {
         const curDateStr = toLocalISO(cur).split("T")[0];
-        if (cur.getDay() !== 0 && curDateStr <= todayDateOnlyStr) {
+        if (cur.getDay() !== 0 && !isHolidayDate(curDateStr) && curDateStr <= todayDateOnlyStr) {
           if (!presentDays.has(curDateStr)) {
             const exp = explicitAbsenceLogs[curDateStr];
             let statusKetidakhadiran = "TIDAK MASUK (ALPHA)";
@@ -3606,6 +3724,12 @@ async function jalankanTarikanExcel(customParams = {}) {
     if (incAbsence && dataKetidakhadiran.length > 0) {
       const wsAbsence = XLSX.utils.json_to_sheet(dataKetidakhadiran);
       XLSX.utils.book_append_sheet(wb, wsAbsence, "Daftar Ketidakhadiran");
+    }
+
+    if (wb.SheetNames.length === 0) {
+      showLoading(false);
+      if (pBox) pBox.style.display = "none";
+      return showToast("Tidak ada lembar kerja (sheet) dengan data yang dipilih untuk diekspor!", "error");
     }
 
     const compLabel = (targetCompany && targetCompany !== "ALL") 
@@ -3699,15 +3823,16 @@ async function cetakLaporanRekapitulasi(customParams = {}) {
 
   showLoading("Menyiapkan dokumen cetak...");
   try {
-    // Tarik data fresh dari server untuk rentang periode terpilih
-    const todayStrFull = toLocalISO(new Date()).split('T')[0];
-    const tglSelesaiEfektif = tglSelesai < todayStrFull ? todayStrFull : tglSelesai;
-    const fetchedLogs = await fetchAllLogsInRange(tglMulai, tglSelesaiEfektif);
+    // Tarik data fresh dari server sesuai rentang periode terpilih
+    const fetchedLogs = await fetchAllLogsInRange(tglMulai, tglSelesai);
 
     let targetKar = KARYAWAN;
     if (targetCompany && targetCompany !== "ALL") {
       const normTarget = normalizeCompanyName(targetCompany).toLowerCase();
       targetKar = targetKar.filter(k => normalizeCompanyName(getCompanyOfKaryawan(k)).toLowerCase() === normTarget);
+    }
+    if (customParams.karyawanId && customParams.karyawanId !== "ALL") {
+      targetKar = targetKar.filter(k => String(k.id) === String(customParams.karyawanId));
     }
 
     if (!targetKar || targetKar.length === 0) {
@@ -3788,7 +3913,7 @@ async function cetakLaporanRekapitulasi(customParams = {}) {
       const endD = new Date(tglSelesai + "T23:59:59");
       while (cur <= endD) {
         const curDateStr = toLocalISO(cur).split("T")[0];
-        if (cur.getDay() !== 0 && curDateStr <= todayDateOnlyStr) {
+        if (cur.getDay() !== 0 && !isHolidayDate(curDateStr) && curDateStr <= todayDateOnlyStr) {
           if (!presentDays.has(curDateStr)) {
             const exp = explicitAbsenceLogs[curDateStr];
             let statusBadge = "ALPHA";
@@ -4271,22 +4396,52 @@ async function cetakLaporanRekapitulasi(customParams = {}) {
 }
 
 async function hapusSemuaLog() {
-  const konfirmasi = prompt("PERINGATAN: Ini akan menghapus SELURUH data absensi! Ketik 'KONFIRMASI' untuk melanjutkan:");
+  if (ADMIN_USER?.role !== "super_admin") {
+    return showToast("Hanya Super Admin yang diizinkan menghapus log massal!", "error");
+  }
+  const scopeLabel = (ACTIVE_COMPANY && ACTIVE_COMPANY !== "ALL") ? ACTIVE_COMPANY : "SELURUH PERUSAHAAN";
+  const konfirmasi = prompt(`PERINGATAN: Ini akan menghapus seluruh data absensi pada lingkup ${scopeLabel}! Ketik 'KONFIRMASI' untuk melanjutkan:`);
   if (konfirmasi !== "KONFIRMASI") return;
 
   showLoading(true);
-  const { error } = await supabaseClient.from("logs").delete().neq("id", 0);
-  if (!error) {
-    showToast("Seluruh log berhasil dihapus", "success");
+  try {
+    let error;
+    if (ACTIVE_COMPANY && ACTIVE_COMPANY !== "ALL") {
+      const targetIds = getFilteredKaryawan().map(k => k.id).filter(Boolean);
+      if (targetIds.length === 0) {
+        showToast("Tidak ada karyawan pada perusahaan aktif.", "info");
+        return;
+      }
+      const res = await supabaseClient.from("logs").delete().in("karyawan_id", targetIds);
+      error = res.error;
+    } else {
+      const res = await supabaseClient.from("logs").delete().neq("id", 0);
+      error = res.error;
+    }
+    if (error) throw error;
+    showToast(`Log absensi (${scopeLabel}) berhasil dihapus`, "success");
+    logAudit("Hapus Semua Log", `Lingkup: ${scopeLabel}`);
     syncData();
+  } catch (err) {
+    showToast("Gagal menghapus log: " + err.message, "error");
+  } finally {
+    showLoading(false);
   }
-  showLoading(false);
 }
 
 async function hapusSatuLog(id) {
-  if (confirm("Hapus?")) {
+  if (!confirm("Hapus log absensi ini?")) return;
+  showLoading(true);
+  try {
     const { error } = await supabaseClient.from("logs").delete().eq("id", id);
-    if (!error) syncData();
+    if (error) throw error;
+    showToast("Log absensi berhasil dihapus", "success");
+    logAudit("Hapus Satu Log", `logs.id=${id}`);
+    syncData();
+  } catch (err) {
+    showToast("Gagal menghapus log: " + err.message, "error");
+  } finally {
+    showLoading(false);
   }
 }
 
@@ -4338,8 +4493,8 @@ function setPeriodeIni() {
   const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
-  document.getElementById("filterTglMulai").value = firstDay.toISOString().split('T')[0];
-  document.getElementById("filterTglSelesai").value = lastDay.toISOString().split('T')[0];
+  document.getElementById("filterTglMulai").value = toLocalISO(firstDay).split('T')[0];
+  document.getElementById("filterTglSelesai").value = toLocalISO(lastDay).split('T')[0];
   syncData();
 }
 
@@ -4350,8 +4505,8 @@ function setPeriodeSemingguTerakhir() {
   const startDate = new Date(endDate);
   startDate.setDate(endDate.getDate() - 6);
 
-  document.getElementById("filterTglMulai").value = startDate.toISOString().split('T')[0];
-  document.getElementById("filterTglSelesai").value = endDate.toISOString().split('T')[0];
+  document.getElementById("filterTglMulai").value = toLocalISO(startDate).split('T')[0];
+  document.getElementById("filterTglSelesai").value = toLocalISO(endDate).split('T')[0];
 }
 
 function setPeriodeLog(mode = 'ini') {
@@ -4424,6 +4579,9 @@ window.onload = async () => {
       switchTab('tabDashboard');
     }
   }
+
+  // Mulai Realtime hanya setelah autentikasi admin terverifikasi
+  initRealtime();
 };
 
 async function downloadUserManualWord() {
@@ -4544,11 +4702,11 @@ async function cetakSemuaSlipJPG() {
 
           <section style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0;">
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">ID Karyawan</span><span style="font-weight: 700;">${k.id || '-'}</span></div>
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Nama Lengkap</span><span style="font-weight: 700;">${k.nama}</span></div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">NIK Karyawan</span><span style="font-weight: 700;">${escapeHtml(k.nik || '-')}</span></div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Nama Lengkap</span><span style="font-weight: 700;">${escapeHtml(k.nama)}</span></div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px;">
-              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Jabatan / Dept</span><span style="font-weight: 700;">${k.jabatan || k.dept || '-'}</span></div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Jabatan / Dept</span><span style="font-weight: 700;">${escapeHtml(k.jabatan || k.dept || '-')}</span></div>
               <div style="display: flex; justify-content: space-between; font-size: 0.85rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px;"><span style="color: #64748b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase;">Hadir / Hari Kerja</span><span style="font-weight: 700;">${d.hadir} / ${d.totalHariKerja} Hari</span></div>
             </div>
           </section>
@@ -4556,7 +4714,7 @@ async function cetakSemuaSlipJPG() {
           <section style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 30px;">
             <div>
               <h3 style="font-size: 0.85rem; font-weight: 800; text-transform: uppercase; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 12px; color: #4f46e5;">Penerimaan (Earnings)</h3>
-              <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">GAJI POKOK</span><span style="font-weight: 600;">Rp ${Math.floor(d.gapok).toLocaleString('id-ID')}</span></div>
+              <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">GAJI POKOK${d.keteranganGapok ? ` (${escapeHtml(d.keteranganGapok)})` : ''}</span><span style="font-weight: 600;">Rp ${Math.floor(d.gapok).toLocaleString('id-ID')}</span></div>
               <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">HKE (${d.hadir} hari)</span><span style="font-weight: 600;">Rp ${Math.floor(d.uangHKE).toLocaleString('id-ID')}</span></div>
               <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">INCENTIVE</span><span style="font-weight: 600;">Rp ${Math.floor(d.incentive || 0).toLocaleString('id-ID')}</span></div>
               <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">INCENTIVE (LK/NGINAP)</span><span style="font-weight: 600;">Rp ${Math.floor(d.incentiveLuar || 0).toLocaleString('id-ID')}</span></div>
@@ -4565,9 +4723,10 @@ async function cetakSemuaSlipJPG() {
             <div>
               <h3 style="font-size: 0.85rem; font-weight: 800; text-transform: uppercase; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 12px; color: #4f46e5;">Potongan (Deductions)</h3>
               <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">PINJAMAN KANTOR</span><span style="font-weight: 600;">Rp ${Math.floor(d.pinjaman).toLocaleString('id-ID')}</span></div>
+              <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.8rem; border-bottom: 1px solid #f8fafc;"><span style="color: #64748b;">PPh 21</span><span style="font-weight: 600;">Rp ${Math.floor(d.pph21 || 0).toLocaleString('id-ID')}</span></div>
               <div style="margin-top: 15px; border-top: 1px solid #e2e8f0; padding-top: 10px; display: flex; justify-content: space-between; font-size: 0.8rem;">
                   <span style="font-weight: 800; color: #64748b;">TOTAL POTONGAN</span>
-                  <span style="font-weight: 600;">Rp ${Math.floor(d.pinjaman).toLocaleString('id-ID')}</span>
+                  <span style="font-weight: 600;">Rp ${Math.floor(d.totalPotongan || d.pinjaman).toLocaleString('id-ID')}</span>
               </div>
             </div>
           </section>
@@ -4578,20 +4737,20 @@ async function cetakSemuaSlipJPG() {
               <span style="font-size: 1.75rem; font-weight: 800;">Rp ${Math.floor(d.thp).toLocaleString('id-ID')}</span>
             </div>
             <div style="text-align: right; font-size: 0.75rem; font-style: italic; opacity: 0.8; max-width: 250px;">
-              "Semoga bermanfaat untuk keluarga. Terus berkarya bersama ${branding.name}."
+              "Semoga bermanfaat untuk keluarga. Terus berkarya bersama ${escapeHtml(branding.name)}."
             </div>
           </section>
 
           <footer style="display: flex; justify-content: space-between; margin-top: 40px;">
             <div style="text-align: center; width: 180px;">
               <p style="font-size: 0.7rem; font-weight: 700; color: #64748b; margin-bottom: 60px; text-transform: uppercase;">Diterima Oleh,</p>
-              <p style="font-size: 0.85rem; font-weight: 800; border-bottom: 1.5px solid #1e293b; padding-bottom: 3px;">${k.nama}</p>
+              <p style="font-size: 0.85rem; font-weight: 800; border-bottom: 1.5px solid #1e293b; padding-bottom: 3px;">${escapeHtml(k.nama)}</p>
               <p style="font-size: 0.65rem; color: #64748b; margin-top: 4px;">Karyawan</p>
             </div>
             <div style="text-align: center; width: 180px;">
               <p style="font-size: 0.7rem; font-weight: 700; color: #64748b; margin-bottom: 60px; text-transform: uppercase;">Disetujui Oleh,</p>
               <p style="font-size: 0.85rem; font-weight: 800; border-bottom: 1.5px solid #1e293b; padding-bottom: 3px;">Manajemen</p>
-              <p style="font-size: 0.65rem; color: #64748b; margin-top: 4px;">${branding.name}</p>
+              <p style="font-size: 0.65rem; color: #64748b; margin-top: 4px;">${escapeHtml(branding.name)}</p>
             </div>
           </footer>
         </div>
@@ -4624,8 +4783,8 @@ async function cetakSemuaSlipJPG() {
     console.error("Error generating JPGs:", err);
     if (typeof showToast === 'function') showToast("Gagal mencetak slip JPG.", "error");
   } finally {
-    document.body.removeChild(renderContainer);
-    hideLoading();
+    if (renderContainer.parentNode) document.body.removeChild(renderContainer);
+    showLoading(false);
   }
 }
 
@@ -4639,8 +4798,11 @@ async function fetchLeaveRequests() {
   if (error) {
     console.error(error);
     const body = document.getElementById("adminLeaveBody");
-    if (body && error.code === 'PGRST205') {
-      body.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--danger);"><b>Error:</b> Tabel "leave_requests" tidak ditemukan di Supabase. Mohon jalankan SQL script untuk membuat tabel ini.</td></tr>';
+    if (body) {
+      const msg = error.code === 'PGRST205'
+        ? 'Tabel "leave_requests" tidak ditemukan di Supabase. Mohon jalankan SQL script untuk membuat tabel ini.'
+        : `Gagal memuat data cuti: ${escapeHtml(error.message)}`;
+      body.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--danger);"><b>Error:</b> ${msg}</td></tr>`;
     }
     return;
   }
@@ -4654,33 +4816,42 @@ async function fetchLeaveRequests() {
     : (leaves || []);
 
   const body = document.getElementById("adminLeaveBody");
-  let html = "";
-  for (const lv of filteredLeaves) {
+  if (!body) return;
+
+  // Paralelkan pembuatan signedUrl agar tidak N+1 serial latency
+  const signedUrls = await Promise.all(
+    filteredLeaves.map(async (lv) => {
+      if (!lv.attachment_url) return null;
+      const { data: signed } = await supabaseClient.storage.from("leave-attachments").createSignedUrl(lv.attachment_url, 3600);
+      return signed?.signedUrl || null;
+    })
+  );
+
+  const html = filteredLeaves.map((lv, idx) => {
     const statusClass = lv.status === "APPROVED" ? "badge-success" : (lv.status === "REJECTED" ? "badge-danger" : "badge-warning");
     const actions = lv.status === "PENDING" ? `
             <button class="btn btn-primary btn-small" onclick="processLeave('${lv.id}', 'APPROVED', '${lv.employee_id}')">Setujui</button>
             <button class="btn btn-danger btn-small" onclick="processLeave('${lv.id}', 'REJECTED', '${lv.employee_id}')">Tolak</button>
         ` : (lv.status === "REJECTED" && lv.rejection_reason ? `<span style="font-size:0.8em; color:var(--text-muted);">Alasan: ${escapeHtml(lv.rejection_reason)}</span>` : "-");
 
-    let lampiranHtml = "-";
-    if (lv.attachment_url) {
-      const { data: signed } = await supabaseClient.storage.from("leave-attachments").createSignedUrl(lv.attachment_url, 3600);
-      if (signed?.signedUrl) lampiranHtml = `<a href="${signed.signedUrl}" target="_blank" rel="noopener">Lihat</a>`;
-    }
+    const url = signedUrls[idx];
+    const lampiranHtml = (url && url.startsWith("https://"))
+      ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Lihat</a>`
+      : "-";
 
-    html += `
+    return `
             <tr>
                 <td><strong>${escapeHtml(lv.karyawan?.nama || "-")}</strong></td>
                 <td>${escapeHtml(lv.type)}</td>
-                <td>${lv.start_date} s/d ${lv.end_date}</td>
+                <td>${escapeHtml(lv.start_date)} s/d ${escapeHtml(lv.end_date)}</td>
                 <td>${escapeHtml(lv.reason)}</td>
                 <td>${lampiranHtml}</td>
-                <td><span class="badge ${statusClass}">${lv.status}</span></td>
+                <td><span class="badge ${statusClass}">${escapeHtml(lv.status)}</span></td>
                 <td>${actions}</td>
             </tr>
         `;
-  }
-  body.innerHTML = html;
+  }).join("");
+  body.innerHTML = html || '<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--text-muted);">Belum ada pengajuan cuti.</td></tr>';
 }
 
 async function processLeave(requestId, status, employeeId) {
@@ -4697,27 +4868,44 @@ async function processLeave(requestId, status, employeeId) {
     const updatePayload = { status };
     if (status === "REJECTED") updatePayload.rejection_reason = rejectionReason || null;
 
-    const { error } = await supabaseClient
+    // Kunci hanya memproses baris yang masih PENDING (cegah klik ganda potong kuota cuti 2x)
+    const { data: updatedRows, error } = await supabaseClient
       .from("leave_requests")
       .update(updatePayload)
-      .eq("id", requestId);
+      .eq("id", requestId)
+      .eq("status", "PENDING")
+      .select("id, type, start_date, end_date");
 
     if (error) throw error;
+    if (!updatedRows || updatedRows.length === 0) {
+      showToast("Pengajuan cuti ini sudah diproses sebelumnya.", "info");
+      fetchLeaveRequests();
+      return;
+    }
 
     if (status === "APPROVED") {
-      // Ambil data cuti untuk tahu durasi (selisih hari)
-      const { data: lvData } = await supabaseClient.from("leave_requests").select("start_date, end_date").eq("id", requestId).single();
+      const lvData = updatedRows[0];
+      const leaveTypeUpper = (lvData.type || "").toUpperCase();
+      // Hanya potong kuota sisa_cuti untuk Cuti Tahunan (bukan Sakit/Izin Khusus)
+      const isAnnualLeave = leaveTypeUpper.includes("TAHUNAN") || leaveTypeUpper === "CUTI";
 
-      let duration = 1;
-      if (lvData && lvData.start_date && lvData.end_date) {
-        const d1 = new Date(lvData.start_date);
-        const d2 = new Date(lvData.end_date);
-        duration = Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1;
+      if (isAnnualLeave && lvData.start_date && lvData.end_date && lvData.end_date >= lvData.start_date) {
+        const duration = Math.max(1, hitungHariKerjaEfektif(lvData.start_date, lvData.end_date));
+        const { data: emp, error: empErr } = await supabaseClient
+          .from("karyawan")
+          .select("sisa_cuti")
+          .eq("id", employeeId)
+          .maybeSingle();
+
+        if (!empErr && emp) {
+          const newBalance = Math.max(0, (emp.sisa_cuti || 0) - duration);
+          const { error: balErr } = await supabaseClient
+            .from("karyawan")
+            .update({ sisa_cuti: newBalance })
+            .eq("id", employeeId);
+          if (balErr) throw balErr;
+        }
       }
-
-      const { data: emp } = await supabaseClient.from("karyawan").select("sisa_cuti").eq("id", employeeId).single();
-      const newBalance = (emp.sisa_cuti || 0) - duration;
-      await supabaseClient.from("karyawan").update({ sisa_cuti: newBalance > 0 ? newBalance : 0 }).eq("id", employeeId);
     }
 
     // Notifikasi WA ke karyawan - kalau gagal, jangan gagalkan keputusan yang sudah tersimpan.
@@ -5031,20 +5219,24 @@ async function generateAIWeeklyReport() {
     if (aiErr) throw new Error(aiErr.message || "Gagal memanggil layanan AI");
     if (aiRes?.error) throw new Error(aiRes.error);
 
-    let aiMarkdown = aiRes.text;
+    let aiMarkdown = aiRes.text || "";
 
-    // Simple Markdown to HTML Conversion
-    const htmlContent = aiMarkdown
+    // Escape HTML terlebih dahulu (cegah Prompt-Injection XSS) sebelum konversi Markdown sederhana
+    const htmlContent = escapeHtml(aiMarkdown)
       .replace(/### (.*)/g, '<h4 style="color:#4f46e5; margin-top:20px; font-weight:800; border-bottom: 2px solid #eef2ff; padding-bottom:5px;">$1</h4>')
       .replace(/\*\*(.*?)\*\*/g, '<strong style="color:#1e293b;">$1</strong>')
       .replace(/\n/g, '<br>');
+
+    const activeEntityTitle = (ACTIVE_COMPANY && ACTIVE_COMPANY !== "ALL")
+      ? ACTIVE_COMPANY.toUpperCase()
+      : "HOLDING GROUP (SEMUA PERUSAHAAN)";
 
     content.innerHTML = `
             <div id="printableAIReport" style="background: white; padding: 40px; border-radius: 15px; border: 1px solid #e2e8f0; box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05); max-width: 700px; margin: 0 auto; text-align: left;">
                 <!-- Header Laporan (Hanya Muncul di PDF/Tampilan Rapi) -->
                 <div style="text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 20px; margin-bottom: 30px;">
                     <h2 style="margin: 0; color: #1e293b; font-weight: 800; font-size: 1.5rem;">LAPORAN ANALISIS PENGGAJIAN MINGGUAN</h2>
-                    <h3 style="margin: 5px 0; color: #4f46e5; font-weight: 700; font-size: 1.1rem;">PT. KOLA BORASI INDONESIA (KOBOI)</h3>
+                    <h3 style="margin: 5px 0; color: #4f46e5; font-weight: 700; font-size: 1.1rem;">${escapeHtml(activeEntityTitle)}</h3>
                     <p style="margin: 0; font-size: 0.8rem; color: #64748b;">Dicetak otomatis oleh KOBOI AI Enterprise pada: ${new Date().toLocaleString('id-ID')}</p>
                 </div>
 
@@ -5100,8 +5292,11 @@ function exportAIReportPDF() {
   // Efek Loading saat unduh
   showLoading(true);
   html2pdf().set(opt).from(element).save().then(() => {
-    showLoading(false);
     showToast("Laporan A4 Berhasil Diunduh", "success");
+  }).catch((err) => {
+    showToast("Gagal membuat PDF AI: " + (err?.message || err), "error");
+  }).finally(() => {
+    showLoading(false);
   });
 }
 
@@ -5110,7 +5305,7 @@ function exportAIReportPDF() {
 function showManualLogModal() {
   const sel = document.getElementById("manLogNama");
   if (sel) {
-    const list = getFilteredKaryawan().length > 0 ? getFilteredKaryawan() : KARYAWAN;
+    const list = getFilteredKaryawan();
     sel.innerHTML = list.map(k => `<option value="${escapeHtml(k.nama)}">${escapeHtml(k.nama)} (${escapeHtml(getCompanyOfKaryawan(k))})</option>`).join("");
   }
 
@@ -5140,7 +5335,7 @@ async function saveManualLog() {
 
   const localDate = new Date(`${tgl}T${jam}:00`);
   const isoWaktu = toLocalISO(localDate);
-  const info = KARYAWAN.find(k => k.nama === nama);
+  const info = KARYAWAN.find(k => (k.nama || "").trim().toLowerCase() === nama.trim().toLowerCase());
 
   const statusUpper = status.toUpperCase();
   let isLate = false;
@@ -5152,18 +5347,26 @@ async function saveManualLog() {
 
   showLoading(true);
   try {
-    const { error } = await supabaseClient.from("logs").insert([{
-      nama: nama,
+    const payload = {
+      nama: info ? info.nama : nama,
       dept: info ? info.dept : "-",
+      karyawan_id: info ? info.id : null,
       waktu: isoWaktu,
       status: status,
       foto: null,
       isLate: isLate,
       keterangan: keterangan
-    }]);
+    };
+    let { error } = await supabaseClient.from("logs").insert([payload]);
+    if (error && error.message && error.message.includes("keterangan")) {
+      delete payload.keterangan;
+      const retry = await supabaseClient.from("logs").insert([payload]);
+      error = retry.error;
+    }
 
     if (error) throw error;
 
+    logAudit("Input Log Manual", `${payload.nama} - ${status} (${isoWaktu})`);
     if (typeof showToast === 'function') showToast("Presensi / status manual berhasil disimpan!", "success");
     closeManualLogModal();
     const ketEl = document.getElementById("manLogKeterangan");
@@ -5182,54 +5385,57 @@ function deteksiLupaAbsen() {
   const tglSelesaiStr = document.getElementById("logFilterTglSelesai").value;
   if (!tglMulaiStr || !tglSelesaiStr) return alert("Pilih periode terlebih dahulu!");
 
-  const start = new Date(tglMulaiStr);
-  const end = new Date(tglSelesaiStr);
+  const start = new Date(`${tglMulaiStr}T00:00:00`);
+  const end = new Date(`${tglSelesaiStr}T23:59:59`);
+  const todayStr = toLocalISO(new Date()).split('T')[0];
   const body = document.getElementById("lupaAbsenBody");
   let html = "";
 
-  // Ambil semua log yang ada di memori (sudah di-sync)
-  // Kita asumsikan LOGS sudah terisi dari syncData
+  const targetKaryawanList = getFilteredKaryawan();
+  const scopedLogs = getFilteredLogs();
+
+  // Pre-index logs per karyawan & tanggal shift (WIB) untuk kecepatan dan akurasi timezone
+  const logIndex = {};
+  scopedLogs.forEach(l => {
+    const shiftDate = toLocalISO(new Date(new Date(l.waktu).getTime() - 4 * 3600000)).split('T')[0];
+    const key = `${(l.nama || "").trim().toLowerCase()}|${shiftDate}`;
+    if (!logIndex[key]) logIndex[key] = [];
+    logIndex[key].push(l);
+  });
 
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    if (d.getDay() === 0) continue; // Skip Minggu
+    const dateStr = toLocalISO(d).split('T')[0];
+    if (d.getDay() === 0 || isHolidayDate(dateStr) || dateStr > todayStr) continue; // Skip Minggu, Libur Nasional, & tanggal masa depan
 
-    const dateStr = d.toISOString().split('T')[0];
-    const todayStr = new Date().toISOString().split('T')[0];
+    targetKaryawanList.forEach(k => {
+      const key = `${(k.nama || "").trim().toLowerCase()}|${dateStr}`;
+      const logsHariIni = logIndex[key] || [];
 
-    KARYAWAN.forEach(k => {
-      // Filter logs untuk karyawan ini di tanggal ini
-      const logsHariIni = allLogs.filter(l => {
-        const logDate = new Date(new Date(l.waktu).getTime() - 4 * 3600000).toISOString().split('T')[0];
-        return l.nama === k.nama && logDate === dateStr;
-      });
+      const hasMasuk = logsHariIni.some(l => isMasukStatus(l.status));
+      const hasPulang = logsHariIni.some(l => (l.status || "").toUpperCase().startsWith("PULANG"));
 
-      const hasMasuk = logsHariIni.some(l => l.status.toUpperCase().startsWith("MASUK") || l.status.toUpperCase().startsWith("DINAS LUAR"));
-      const hasPulang = logsHariIni.some(l => l.status.toUpperCase().startsWith("PULANG"));
-
-      // Jika belum masuk (hanya cek jika tanggal sudah lewat atau sudah siang)
       if (!hasMasuk) {
         html += `
           <tr>
-            <td><strong>${k.nama}</strong></td>
-            <td>${dateStr}</td>
+            <td><strong>${escapeHtml(k.nama)}</strong></td>
+            <td>${escapeHtml(dateStr)}</td>
             <td><span class="badge badge-danger">Lupa Masuk</span></td>
             <td>
-              <button class="btn btn-outline btn-small" onclick="kirimPengingatWA('${k.nama}', '${k.nomor_wa}', '${dateStr}', 'MASUK')">
+              <button class="btn btn-outline btn-small" data-nama="${escapeHtml(k.nama)}" data-wa="${escapeHtml(k.nomor_wa || '')}" data-tgl="${escapeHtml(dateStr)}" data-tipe="MASUK" onclick="kirimPengingatWA(this.dataset.nama, this.dataset.wa, this.dataset.tgl, this.dataset.tipe)">
                 <i data-lucide="message-circle" style="width:14px;"></i>
               </button>
             </td>
           </tr>`;
       }
 
-      // Jika belum pulang (hanya cek jika tanggal sudah lewat)
       if (hasMasuk && !hasPulang && dateStr < todayStr) {
         html += `
           <tr>
-            <td><strong>${k.nama}</strong></td>
-            <td>${dateStr}</td>
+            <td><strong>${escapeHtml(k.nama)}</strong></td>
+            <td>${escapeHtml(dateStr)}</td>
             <td><span class="badge badge-warning">Lupa Pulang</span></td>
             <td>
-              <button class="btn btn-outline btn-small" onclick="kirimPengingatWA('${k.nama}', '${k.nomor_wa}', '${dateStr}', 'PULANG')">
+              <button class="btn btn-outline btn-small" data-nama="${escapeHtml(k.nama)}" data-wa="${escapeHtml(k.nomor_wa || '')}" data-tgl="${escapeHtml(dateStr)}" data-tipe="PULANG" onclick="kirimPengingatWA(this.dataset.nama, this.dataset.wa, this.dataset.tgl, this.dataset.tipe)">
                 <i data-lucide="message-circle" style="width:14px;"></i>
               </button>
             </td>
@@ -5363,9 +5569,25 @@ function renderCalendar() {
     grid.appendChild(div);
   }
 
-  // Days
+  // Days (Pre-index kehadiran O(M) agar tidak O(31*N*M) & hanya hitung status masuk valid)
   const todayObj = new Date();
   const todayStr = `${todayObj.getFullYear()}-${String(todayObj.getMonth() + 1).padStart(2, '0')}-${String(todayObj.getDate()).padStart(2, '0')}`;
+  const activeKarList = getFilteredKaryawan();
+  const allowedNames = new Set(activeKarList.map(k => (k.nama || "").trim().toLowerCase()));
+  const activeLogsList = getFilteredLogs();
+
+  const presentByDate = {};
+  activeLogsList.forEach(l => {
+    if (!isMasukStatus(l.status)) return;
+    const norm = (l.nama || "").trim().toLowerCase();
+    if (!allowedNames.has(norm)) return;
+    const lDate = new Date(new Date(l.waktu).getTime() - 4 * 3600000);
+    const logDateStr = toLocalISO(lDate).split("T")[0];
+    if (!presentByDate[logDateStr]) presentByDate[logDateStr] = new Set();
+    presentByDate[logDateStr].add(norm);
+  });
+
+  const totalKar = activeKarList.length;
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dateObj = new Date(year, month, d);
@@ -5376,24 +5598,12 @@ function renderCalendar() {
 
     const div = document.createElement("div");
     div.className = `calendar-day ${isSunday ? 'sunday' : ''} ${isToday ? 'today' : ''} ${holiday ? 'holiday' : ''}`;
-    
-    // Hitung Kehadiran Real-time untuk tanggal ini (Gunakan data terfilter sesuai perusahaan aktif)
-    const activeKarList = getFilteredKaryawan();
-    const activeLogsList = getFilteredLogs();
-    const hadirCount = activeKarList.filter(k => {
-      return activeLogsList.some(l => {
-        const lDate = new Date(l.waktu);
-        const logDateStr = `${lDate.getFullYear()}-${String(lDate.getMonth() + 1).padStart(2, '0')}-${String(lDate.getDate()).padStart(2, '0')}`;
-        const s = (l.status || "").toUpperCase();
-        return (l.nama || "").trim().toLowerCase() === (k.nama || "").trim().toLowerCase() && logDateStr === dateStr && (s.includes("MASUK") || s.includes("DINAS"));
-      });
-    }).length;
 
-    const totalKar = activeKarList.length;
+    const hadirCount = presentByDate[dateStr] ? presentByDate[dateStr].size : 0;
     const isFuture = dateStr > todayStr;
-    
+
     let attendanceHtml = "";
-    if (!isSunday && !isFuture && totalKar > 0) {
+    if (!isSunday && !holiday && !isFuture && totalKar > 0) {
       const color = hadirCount === totalKar ? 'var(--success)' : (hadirCount > 0 ? 'var(--warning)' : '#94a3b8');
       attendanceHtml = `<div class="attendance-mini-badge" style="color: ${color};">${hadirCount}/${totalKar}</div>`;
     }
@@ -5402,27 +5612,60 @@ function renderCalendar() {
       <span style="z-index:1;">${d}</span>
       ${attendanceHtml}
     `;
-    
+
     if (holiday) div.title = holiday.nama;
     grid.appendChild(div);
   }
 
-  renderHolidaysList(month);
+  renderHolidaysList(month, year);
 }
 
-function renderHolidaysList(month) {
+function renderHolidaysList(month, year = currentCalendarDate.getFullYear()) {
   const list = document.getElementById("holidaysList");
-  const monthHolidays = DAFTAR_LIBUR.filter(h => new Date(h.tgl).getMonth() === month);
-  
+  if (!list) return;
+  const monthHolidays = DAFTAR_LIBUR.filter(h => {
+    const parts = String(h.tgl || "").split("-");
+    return Number(parts[0]) === year && (Number(parts[1]) - 1) === month;
+  });
+
   list.innerHTML = monthHolidays.map(h => {
-    const d = new Date(h.tgl).getDate();
+    const parts = String(h.tgl || "").split("-");
+    const d = Number(parts[2]) || 1;
     return `
       <div class="holiday-item">
         <div class="holiday-date-badge">${d}</div>
-        <div style="font-size: 0.85rem; font-weight: 700; color: var(--sidebar-bg);">${h.nama}</div>
+        <div style="font-size: 0.85rem; font-weight: 700; color: var(--sidebar-bg);">${escapeHtml(h.nama)}</div>
       </div>
     `;
   }).join("") || "<p style='font-size:0.8rem; color:var(--text-muted); text-align:center;'>Tidak ada hari libur bulan ini.</p>";
+}
+
+async function showAddHolidayModal() {
+  const defaultTgl = toLocalISO(new Date()).split("T")[0];
+  const tgl = prompt("Masukkan tanggal hari libur (format YYYY-MM-DD):", defaultTgl);
+  if (!tgl) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl.trim())) {
+    return showToast("Format tanggal tidak valid! Gunakan YYYY-MM-DD (contoh: 2026-12-25).", "error");
+  }
+  const nama = prompt("Masukkan nama hari libur / cuti bersama:");
+  if (!nama || !nama.trim()) return;
+
+  showLoading(true);
+  try {
+    const { error } = await supabaseClient.from("holidays").upsert(
+      [{ tgl: tgl.trim(), nama: nama.trim() }],
+      { onConflict: "tgl" }
+    );
+    if (error) throw error;
+    await fetchHolidays();
+    renderCalendar();
+    logAudit("Tambah Hari Libur", `${tgl.trim()} - ${nama.trim()}`);
+    showToast("Hari libur berhasil ditambahkan!", "success");
+  } catch (err) {
+    showToast("Gagal menambahkan hari libur: " + err.message, "error");
+  } finally {
+    showLoading(false);
+  }
 }
 
 function changeCalendarMonth(offset) {
@@ -5430,19 +5673,16 @@ function changeCalendarMonth(offset) {
   renderCalendar();
 }
 
-// Tambahkan inisialisasi di syncData atau switchTab
-// Saya akan memodifikasi switchTab untuk memicu renderCalendar
-
 // --- REALTIME CLOCK LOGIC ---
 function updateClock() {
   const now = new Date();
   const timeEl = document.getElementById("liveClockTime");
   const dateEl = document.getElementById("liveClockDate");
-  
+
   if (timeEl) {
     timeEl.innerText = now.toLocaleTimeString('id-ID', { hour12: false });
   }
-  
+
   if (dateEl) {
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     dateEl.innerText = now.toLocaleDateString('id-ID', options);
@@ -5453,22 +5693,38 @@ function updateClock() {
 setInterval(updateClock, 1000);
 updateClock(); // Initial call
 
-// --- SUPABASE REALTIME SUBSCRIPTION ---
+// --- SUPABASE REALTIME SUBSCRIPTION (Debounced & Multi-Company Aware) ---
+let _realtimeSyncTimer = null;
+let _realtimeInitialized = false;
+
 function initRealtime() {
+  if (_realtimeInitialized) return;
+  _realtimeInitialized = true;
   console.log("Initializing Supabase Realtime...");
-  
+
   supabaseClient
-    .channel('any')
+    .channel('koboi-logs-realtime')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'logs' }, payload => {
-      console.log('New log detected:', payload.new);
-      // Jika ada log baru, otomatis sinkronkan data agar dashboard update
-      syncData(); 
-      if (typeof showToast === 'function') showToast("Presensi baru masuk: " + payload.new.nama, "info");
+      const rec = payload?.new;
+      if (!rec) return;
+
+      // Filter toast sesuai perusahaan aktif / company_access admin
+      const karObj = KARYAWAN.find(k =>
+        (rec.karyawan_id != null && String(k.id) === String(rec.karyawan_id)) ||
+        (k.nama || "").trim().toLowerCase() === (rec.nama || "").trim().toLowerCase()
+      );
+      const isInScope = !ACTIVE_COMPANY || ACTIVE_COMPANY === "ALL" ||
+        (karObj && normalizeCompanyName(getCompanyOfKaryawan(karObj)).toLowerCase() === normalizeCompanyName(ACTIVE_COMPANY).toLowerCase());
+
+      if (isInScope && typeof showToast === 'function') {
+        showToast("Presensi baru masuk: " + (rec.nama || "Karyawan"), "info");
+      }
+
+      // Debounce 3.5 detik agar saat jam sibuk (30 orang absen bersamaan) tidak terjadi badai syncData()
+      clearTimeout(_realtimeSyncTimer);
+      _realtimeSyncTimer = setTimeout(() => {
+        syncData();
+      }, 3500);
     })
     .subscribe();
 }
-
-// Panggil initRealtime saat aplikasi siap
-document.addEventListener("DOMContentLoaded", () => {
-  initRealtime();
-});
