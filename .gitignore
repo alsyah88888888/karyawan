@@ -26,6 +26,7 @@ android-frz/app/build/
 android-mb/.gradle/
 android-mb/build/
 android-mb/app/build/
+apk-releases/
 *.keystore
 *.apk
 *.aab

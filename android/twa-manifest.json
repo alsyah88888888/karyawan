@@ -12,16 +12,16 @@
   "navigationDividerColorDark": "#000000",
   "backgroundColor": "#020617",
   "enableNotifications": true,
-  "startUrl": "/",
-  "iconUrl": "https://karyawan-rosy.vercel.app/logokoboi.png",
-  "maskableIconUrl": "https://karyawan-rosy.vercel.app/logokoboi.png",
+  "startUrl": "/index.html?pt=kbi",
+  "iconUrl": "https://karyawan-rosy.vercel.app/logokoboi-icon.png",
+  "maskableIconUrl": "https://karyawan-rosy.vercel.app/logokoboi-icon.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "/Users/alsyah/Downloads/karyawan-main/android.keystore",
     "alias": "android"
   },
-  "appVersionName": "1",
-  "appVersionCode": 1,
+  "appVersionName": "1.1.0",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://karyawan-rosy.vercel.app/manifest.json",
@@ -38,7 +38,7 @@
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://karyawan-rosy.vercel.app/",
-  "minSdkVersion": 21,
+  "minSdkVersion": 24,
   "orientation": "portrait",
   "fingerprints": [],
   "additionalTrustedOrigins": [],
@@ -47,5 +47,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1"
+  "appVersion": "1.1.0"
 }
