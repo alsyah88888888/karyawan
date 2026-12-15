@@ -1416,12 +1416,15 @@
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
                         <div class="form-group">
-                            <label>Nomor PKWT</label>
-                            <input type="text" id="admPkwtNomor" placeholder="001/PKWT/KBI/XII/2026">
+                            <label>Nomor PKWT (Otomatis)</label>
+                            <div style="display: flex; gap: 6px; align-items: center;">
+                                <input type="text" id="admPkwtNomor" placeholder="001/PKWT/KBI/XII/2026" style="flex: 1; min-width: 0;">
+                                <button type="button" class="btn btn-outline btn-small" onclick="applyAutoPkwtNumber(true)" title="Buat Nomor PKWT Otomatis" style="padding: 0.62rem 0.75rem; font-weight: 800; color: #4338ca; border-color: #c7d2fe; background: #eef2ff; white-space: nowrap;">↻ Auto</button>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label>Tanggal Surat</label>
-                            <input type="date" id="admPkwtTglSurat">
+                            <input type="date" id="admPkwtTglSurat" onchange="onAdmPkwtDateChange()">
                         </div>
                         <div class="form-group">
                             <label>Nama Pihak Pertama (Perwakilan PT)</label>
@@ -1549,7 +1552,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="pkwt-template.js?v=20261215_PKWT2"></script>
-    <script src="admin.js?v=20261215_PKWT1"></script>
+    <script src="admin.js?v=20261215_PKWT4"></script>
     <script>
         // Initialize Lucide Icons
         lucide.createIcons();
