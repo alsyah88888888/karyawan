@@ -65,12 +65,24 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
-async function kirimViaGateway(target: string, message: string, imageUrl?: string) {
+type MediaAttachment = {
+  imageUrl?: string;
+  documentUrl?: string;
+  fileName?: string;
+  mimetype?: string;
+};
+
+async function kirimViaGateway(target: string, message: string, media?: MediaAttachment) {
   if (!WA_GATEWAY_URL || !WA_GATEWAY_SECRET) {
     throw new Error("WA_GATEWAY_URL / WA_GATEWAY_SECRET belum dikonfigurasi");
   }
   const payload: Record<string, string> = { target, message };
-  if (imageUrl) payload.imageUrl = imageUrl;
+  if (media?.imageUrl) payload.imageUrl = media.imageUrl;
+  if (media?.documentUrl) {
+    payload.documentUrl = media.documentUrl;
+    if (media.fileName) payload.fileName = media.fileName;
+    if (media.mimetype) payload.mimetype = media.mimetype;
+  }
 
   const res = await fetch(`${WA_GATEWAY_URL}/send`, {
     method: "POST",
@@ -88,7 +100,7 @@ async function kirimViaGateway(target: string, message: string, imageUrl?: strin
   if (!res.ok || j?.error) throw new Error(String(j?.error || `HTTP ${res.status}`));
 }
 
-async function kirimViaFonnte(target: string, message: string, imageUrl?: string) {
+async function kirimViaFonnte(target: string, message: string, media?: MediaAttachment) {
   if (!FONNTE_TOKEN) {
     throw new Error("FONNTE_TOKEN tidak tersedia");
   }
@@ -97,7 +109,11 @@ async function kirimViaFonnte(target: string, message: string, imageUrl?: string
   form.set("target", normalized);
   form.set("message", message);
   form.set("countryCode", "62");
-  if (imageUrl) form.set("url", imageUrl);
+  if (media?.imageUrl) form.set("url", media.imageUrl);
+  else if (media?.documentUrl) {
+    form.set("url", media.documentUrl);
+    if (media.fileName) form.set("filename", media.fileName);
+  }
 
   const res = await fetch("https://api.fonnte.com/send", {
     method: "POST",
@@ -117,17 +133,17 @@ async function kirimViaFonnte(target: string, message: string, imageUrl?: string
   }
 }
 
-async function kirimWA(target: string, message: string, imageUrl?: string): Promise<"wa-gateway" | "fonnte"> {
+async function kirimWA(target: string, message: string, media?: MediaAttachment): Promise<"wa-gateway" | "fonnte"> {
   let gwErrMsg = "";
   try {
-    await kirimViaGateway(target, message, imageUrl);
+    await kirimViaGateway(target, message, media);
     return "wa-gateway";
   } catch (err) {
     gwErrMsg = err instanceof Error ? err.message : String(err);
-    // Jika kirim beserta gambar gagal di wa-gateway, coba kirim teks saja sebelum fallback ke Fonnte
-    if (imageUrl) {
+    // Jika kirim beserta media gagal di wa-gateway, coba kirim teks saja sebelum fallback ke Fonnte
+    if (media?.imageUrl || media?.documentUrl) {
       try {
-        console.warn("[send-leave-notification] Kirim dengan gambar gagal, retry teks via wa-gateway:", gwErrMsg);
+        console.warn("[send-leave-notification] Kirim dengan media gagal, retry teks via wa-gateway:", gwErrMsg);
         await kirimViaGateway(target, message);
         return "wa-gateway";
       } catch (err2) {
@@ -138,7 +154,7 @@ async function kirimWA(target: string, message: string, imageUrl?: string): Prom
   }
 
   try {
-    await kirimViaFonnte(target, message, imageUrl);
+    await kirimViaFonnte(target, message, media);
     return "fonnte";
   } catch (fonnteErr) {
     const fMsg = fonnteErr instanceof Error ? fonnteErr.message : String(fonnteErr);
@@ -226,15 +242,26 @@ Deno.serve(async (req) => {
       const recipients = parseRecipientList(ADMIN_NOTIFY_PHONE);
       if (recipients.length === 0) return json({ error: "ADMIN_NOTIFY_PHONE belum di-set" }, 500);
 
-      let attachmentImageUrl: string | undefined = undefined;
+      let attachmentMedia: MediaAttachment | undefined = undefined;
       let attachmentNote = "-";
       if (lv.attachment_url) {
         const { data: signed } = await supabase.storage
           .from("leave-attachments")
           .createSignedUrl(lv.attachment_url, 3600);
-        if (signed?.signedUrl && isImagePath(lv.attachment_url)) {
-          attachmentImageUrl = signed.signedUrl;
-          attachmentNote = "Terlampir pada pesan ini";
+        if (signed?.signedUrl) {
+          const baseName = String(lv.attachment_url).split("/").pop() || "Lampiran_Cuti";
+          if (isImagePath(lv.attachment_url)) {
+            attachmentMedia = { imageUrl: signed.signedUrl };
+            attachmentNote = "Gambar terlampir pada pesan ini";
+          } else {
+            const isPdf = /\.pdf(\?.*)?$/i.test(lv.attachment_url);
+            attachmentMedia = {
+              documentUrl: signed.signedUrl,
+              fileName: baseName,
+              mimetype: isPdf ? "application/pdf" : "application/octet-stream",
+            };
+            attachmentNote = `Dokumen terlampir (${baseName})`;
+          }
         } else {
           attachmentNote = "Terlampir (lihat di Dashboard Admin)";
         }
@@ -285,7 +312,7 @@ Deno.serve(async (req) => {
       const results: Array<{ target: string; ok: boolean; provider?: string; error?: string }> = [];
       for (const target of recipients) {
         try {
-          const provider = await kirimWA(target, pesan, attachmentImageUrl);
+          const provider = await kirimWA(target, pesan, attachmentMedia);
           results.push({ target, ok: true, provider });
         } catch (err) {
           results.push({ target, ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -300,7 +327,7 @@ Deno.serve(async (req) => {
         ok: true,
         sentCount: sent.length,
         totalTargets: recipients.length,
-        withImage: Boolean(attachmentImageUrl),
+        withImage: Boolean(attachmentMedia?.imageUrl || attachmentMedia?.documentUrl),
         results,
       });
     } else {

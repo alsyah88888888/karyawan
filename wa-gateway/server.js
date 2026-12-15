@@ -211,13 +211,13 @@ app.get("/health", (req, res) => {
   res.json({ ready: isReady });
 });
 
-// Body: { target: "6281234567890", message: "teks", imageUrl?: "https://..." }
+// Body: { target: "6281234567890", message: "teks", imageUrl?: "https://...", documentUrl?: "https://...", fileName?: "lampiran.pdf", mimetype?: "application/pdf" }
 app.post("/send", checkAuth, async (req, res) => {
   if (!isReady || !sock) {
     return res.status(503).json({ error: "WhatsApp belum terhubung, coba lagi sebentar." });
   }
 
-  const { target, message, imageUrl } = req.body || {};
+  const { target, message, imageUrl, documentUrl, fileName, mimetype } = req.body || {};
   if (!target || !message || typeof message !== "string") {
     return res.status(400).json({ error: "target dan message wajib diisi" });
   }
@@ -230,6 +230,12 @@ app.post("/send", checkAuth, async (req, res) => {
   if (imageUrl !== undefined && imageUrl !== null && imageUrl !== "") {
     if (typeof imageUrl !== "string" || !isAllowedMediaUrl(imageUrl)) {
       return res.status(400).json({ error: "imageUrl ditolak: wajib HTTPS dari storage resmi" });
+    }
+  }
+
+  if (documentUrl !== undefined && documentUrl !== null && documentUrl !== "") {
+    if (typeof documentUrl !== "string" || !isAllowedMediaUrl(documentUrl)) {
+      return res.status(400).json({ error: "documentUrl ditolak: wajib HTTPS dari storage resmi" });
     }
   }
 
@@ -249,6 +255,13 @@ app.post("/send", checkAuth, async (req, res) => {
 
       if (imageUrl) {
         await sock.sendMessage(finalJid, { image: { url: imageUrl }, caption: message });
+      } else if (documentUrl) {
+        await sock.sendMessage(finalJid, {
+          document: { url: documentUrl },
+          mimetype: mimetype || "application/pdf",
+          fileName: fileName || "Lampiran_Cuti.pdf",
+          caption: message,
+        });
       } else {
         await sock.sendMessage(finalJid, { text: message });
       }
