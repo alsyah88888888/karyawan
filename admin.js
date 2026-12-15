@@ -5130,7 +5130,7 @@ let ALL_LEAVES = [];
 async function fetchLeaveRequests() {
   const { data: leaves, error } = await supabaseClient
     .from("leave_requests")
-    .select("*, karyawan(id, nama, nik, sisa_cuti, perusahaan)")
+    .select("*, karyawan(id, nama, nik, dept, jabatan, sisa_cuti, perusahaan)")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -5320,16 +5320,39 @@ function buildLeaveWaMessage(lv) {
     const d = new Date(iso + "T00:00:00");
     return isNaN(d.getTime()) ? iso : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   };
+  const sDate = lv?.start_date ? new Date(lv.start_date + "T00:00:00") : null;
+  const eDate = lv?.end_date ? new Date(lv.end_date + "T00:00:00") : null;
+  const durasi = (sDate && eDate && eDate >= sDate) ? Math.round((eDate - sDate) / 86400000) + 1 : 1;
+  const statusLabel = lv?.status === "APPROVED"
+    ? "DISETUJUI (APPROVED)"
+    : lv?.status === "REJECTED"
+      ? "DITOLAK (REJECTED)"
+      : "MENUNGGU PERSETUJUAN (PENDING)";
+  const adminLink = `https://karyawan-rosy.vercel.app${getAdminRouteForCompany(perusahaan)}`;
+
   return (
-    `📋 *SURAT PENGAJUAN CUTI / IZIN*\n` +
-    `_${perusahaan}_\n\n` +
-    `👤 *Nama:* ${emp.nama || "-"}\n` +
-    `🆔 *NIK:* ${emp.nik || "-"}\n` +
-    `📌 *Jenis:* ${lv?.type || "-"}\n` +
-    `📅 *Periode:* ${fmt(lv?.start_date)} s/d ${fmt(lv?.end_date)}\n` +
-    `📝 *Alasan:* ${lv?.reason || "-"}\n` +
-    `🔖 *Status:* ${lv?.status || "PENDING"}\n\n` +
-    `_Dikirim dari HRIS ${perusahaan}_`
+    `*SURAT PERMOHONAN CUTI / IZIN*\n` +
+    `*${perusahaan.toUpperCase()}*\n` +
+    `================================\n\n` +
+    `Yth. Pimpinan / HRD ${perusahaan}\n` +
+    `Di tempat\n\n` +
+    `Dengan hormat,\n\n` +
+    `Saya yang bertanda tangan di bawah ini:\n` +
+    `- Nama Lengkap : ${emp.nama || "-"}\n` +
+    `- NIK          : ${emp.nik || "-"}\n` +
+    `- Jabatan      : ${emp.jabatan || "-"}\n` +
+    `- Divisi       : ${emp.dept || "-"}\n\n` +
+    `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
+    `- Jenis Cuti   : ${lv?.type || "-"}\n` +
+    `- Tanggal      : ${fmt(lv?.start_date)} s/d ${fmt(lv?.end_date)} (${durasi} hari)\n` +
+    `- Keperluan    : ${lv?.reason || "-"}\n` +
+    `- Status       : ${statusLabel}\n\n` +
+    `Demikian surat permohonan ini saya sampaikan. Atas perhatian dan persetujuan Bapak/Ibu, saya ucapkan terima kasih.\n\n` +
+    `Hormat saya,\n` +
+    `*${emp.nama || "-"}*\n\n` +
+    `--------------------------------\n` +
+    `Proses persetujuan melalui Dashboard HRIS:\n` +
+    `${adminLink}`
   );
 }
 

@@ -200,20 +200,36 @@ Deno.serve(async (req) => {
       const durasi = calcCalendarDays(lv.start_date, lv.end_date);
       const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
       const adminLink = getAdminLinkForCompany(perusahaan);
+      const statusLabel = lv.status === "APPROVED"
+        ? "DISETUJUI (APPROVED)"
+        : lv.status === "REJECTED"
+          ? "DITOLAK (REJECTED)"
+          : "MENUNGGU PERSETUJUAN (PENDING)";
 
       const pesan =
-        `📋 *SURAT PENGAJUAN CUTI / IZIN*\n` +
-        `_${perusahaan}_\n\n` +
-        `👤 *Nama:* ${karyawan?.nama || "-"}\n` +
-        `🆔 *NIK:* ${karyawan?.nik || "-"}\n` +
-        `💼 *Jabatan / Divisi:* ${karyawan?.jabatan || "-"} / ${karyawan?.dept || "-"}\n` +
-        `📌 *Jenis:* ${lv.type}\n` +
-        `📅 *Periode:* ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} (${durasi} hari)\n` +
-        `📝 *Alasan:* ${lv.reason || "-"}\n` +
-        `📎 *Lampiran:* ${attachmentNote}\n` +
-        `🔖 *Status:* ${lv.status}\n\n` +
-        `Proses pengajuan di Dashboard Admin:\n${adminLink}\n\n` +
-        `_Notifikasi otomatis - HRIS_`;
+        `*SURAT PERMOHONAN CUTI / IZIN*\n` +
+        `*${perusahaan.toUpperCase()}*\n` +
+        `================================\n\n` +
+        `Yth. Pimpinan / HRD ${perusahaan}\n` +
+        `Di tempat\n\n` +
+        `Dengan hormat,\n\n` +
+        `Saya yang bertanda tangan di bawah ini:\n` +
+        `- Nama Lengkap : ${karyawan?.nama || "-"}\n` +
+        `- NIK          : ${karyawan?.nik || "-"}\n` +
+        `- Jabatan      : ${karyawan?.jabatan || "-"}\n` +
+        `- Divisi       : ${karyawan?.dept || "-"}\n\n` +
+        `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
+        `- Jenis Cuti   : ${lv.type}\n` +
+        `- Tanggal      : ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} (${durasi} hari)\n` +
+        `- Keperluan    : ${lv.reason || "-"}\n` +
+        `- Lampiran     : ${attachmentNote}\n` +
+        `- Status       : ${statusLabel}\n\n` +
+        `Demikian surat permohonan ini saya sampaikan. Atas perhatian dan persetujuan Bapak/Ibu, saya ucapkan terima kasih.\n\n` +
+        `Hormat saya,\n` +
+        `*${karyawan?.nama || "-"}*\n\n` +
+        `--------------------------------\n` +
+        `Proses persetujuan melalui Dashboard HRIS:\n` +
+        `${adminLink}`;
 
       const provider = await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
       return json({ ok: true, target: ADMIN_NOTIFY_PHONE, provider });
@@ -224,8 +240,8 @@ Deno.serve(async (req) => {
       const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
       const pesan =
         event === "approved"
-          ? `✅ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) telah *DISETUJUI*.\nSisa cuti Anda sekarang: *${karyawan.sisa_cuti ?? 0} hari*.\n\n_Pesan otomatis - ${perusahaan}_`
-          : `❌ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) *DITOLAK*.${lv.rejection_reason ? `\nAlasan: ${lv.rejection_reason}` : ""}\nSilakan hubungi atasan untuk info lebih lanjut.\n\n_Pesan otomatis - ${perusahaan}_`;
+          ? `*PEMBERITAHUAN PERSETUJUAN CUTI / IZIN*\n*${perusahaan.toUpperCase()}*\n\nYth. Sdr/i ${karyawan?.nama || "-"},\n\nPengajuan *${lv.type}* Anda untuk periode ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} telah *DISETUJUI*.\nSisa kuota cuti tahunan Anda saat ini: *${karyawan.sisa_cuti ?? 0} hari*.\n\nHormat kami,\nHRD ${perusahaan}`
+          : `*PEMBERITAHUAN PENOLAKAN CUTI / IZIN*\n*${perusahaan.toUpperCase()}*\n\nYth. Sdr/i ${karyawan?.nama || "-"},\n\nMohon maaf, pengajuan *${lv.type}* Anda untuk periode ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} *BELUM DAPAT DISETUJUI (DITOLAK)*.${lv.rejection_reason ? `\nAlasan: ${lv.rejection_reason}` : ""}\nSilakan berkoordinasi lebih lanjut dengan atasan langsung atau HRD.\n\nHormat kami,\nHRD ${perusahaan}`;
       const provider = await kirimWA(karyawan.nomor_wa, pesan);
       return json({ ok: true, target: karyawan.nomor_wa, provider });
     }

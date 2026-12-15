@@ -602,17 +602,33 @@ async function submitLeave() {
       );
       if (openDirect) {
         const perusahaan = CURRENT_USER?.perusahaan || "PT. Kola Borasi Indonesia";
+        const fmtTgl = (iso) => {
+          const d = new Date(iso + "T00:00:00");
+          return isNaN(d.getTime()) ? iso : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+        };
+        const sD = new Date(start + "T00:00:00");
+        const eD = new Date(end + "T00:00:00");
+        const durasi = (!isNaN(sD) && !isNaN(eD) && eD >= sD) ? Math.round((eD - sD) / 86400000) + 1 : 1;
         const pesanWa =
-          `📋 *SURAT PENGAJUAN CUTI / IZIN*\n` +
-          `_${perusahaan}_\n\n` +
-          `👤 *Nama:* ${CURRENT_USER?.nama || "-"}\n` +
-          `🆔 *NIK:* ${CURRENT_USER?.nik || "-"}\n` +
-          `💼 *Jabatan / Divisi:* ${CURRENT_USER?.jabatan || "-"} / ${CURRENT_USER?.dept || "-"}\n` +
-          `📌 *Jenis:* ${type}\n` +
-          `📅 *Periode:* ${start} s/d ${end}\n` +
-          `📝 *Alasan:* ${reason}\n` +
-          `🔖 *Status:* PENDING\n\n` +
-          `_Dikirim dari Portal Karyawan ${perusahaan}_`;
+          `*SURAT PERMOHONAN CUTI / IZIN*\n` +
+          `*${perusahaan.toUpperCase()}*\n` +
+          `================================\n\n` +
+          `Yth. Pimpinan / HRD ${perusahaan}\n` +
+          `Di tempat\n\n` +
+          `Dengan hormat,\n\n` +
+          `Saya yang bertanda tangan di bawah ini:\n` +
+          `- Nama Lengkap : ${CURRENT_USER?.nama || "-"}\n` +
+          `- NIK          : ${CURRENT_USER?.nik || "-"}\n` +
+          `- Jabatan      : ${CURRENT_USER?.jabatan || "-"}\n` +
+          `- Divisi       : ${CURRENT_USER?.dept || "-"}\n\n` +
+          `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
+          `- Jenis Cuti   : ${type}\n` +
+          `- Tanggal      : ${fmtTgl(start)} s/d ${fmtTgl(end)} (${durasi} hari)\n` +
+          `- Keperluan    : ${reason}\n` +
+          `- Status       : MENUNGGU PERSETUJUAN (PENDING)\n\n` +
+          `Demikian surat permohonan ini saya sampaikan. Atas perhatian dan persetujuan Bapak/Ibu, saya ucapkan terima kasih.\n\n` +
+          `Hormat saya,\n` +
+          `*${CURRENT_USER?.nama || "-"}*`;
         window.open(`https://wa.me/6281386175161?text=${encodeURIComponent(pesanWa)}`, "_blank", "noopener,noreferrer");
       }
     }
