@@ -131,12 +131,20 @@ function getCompanyBranding(perusahaan) {
   const name = (perusahaan || "PT. Kola Borasi Indonesia").trim();
   const lower = name.toLowerCase();
   if (lower.includes("fortune") || lower.includes("frz")) {
-    return { key: "frz", shortName: "FRZ", name: "PT. FORTUNE REEF ZONA", subtitle: "Human Resource Information System", logo: "logofrz-icon.png", lightBg: true };
+    return { key: "frz", shortName: "FRZ", name: "PT. FORTUNE REEF ZONA", subtitle: "Human Resource Information System", logo: "logofrz-icon.png", lightBg: true, manifest: "manifest-frz.json", nikHint: "FRZ-XXXXXX" };
   }
   if (lower.includes("mitra") || lower === "mb") {
-    return { key: "mb", shortName: "MITRA BELANJA", name: "MITRA BELANJA", subtitle: "Human Resource Information System", logo: "logomitrabelanja-icon.png", lightBg: true };
+    return { key: "mb", shortName: "MITRA BELANJA", name: "MITRA BELANJA", subtitle: "Human Resource Information System", logo: "logomitrabelanja-icon.png", lightBg: true, manifest: "manifest-mb.json", nikHint: "MB-XXXXXX" };
   }
-  return { key: "kbi", shortName: "KOBOI", name: name.toUpperCase(), subtitle: "Human Resource Information System", logo: "logokoboi.png", lightBg: false };
+  const displayName = (lower === "kbi" || lower === "koboi") ? "PT. KOLA BORASI INDONESIA" : name.toUpperCase();
+  return { key: "kbi", shortName: "KOBOI", name: displayName, subtitle: "Human Resource Information System", logo: "logokoboi.png", lightBg: false, manifest: "manifest.json", nikHint: "KBI-XXXXXX" };
+}
+
+function getLockedPortalBrand() {
+  const params = new URLSearchParams(window.location.search);
+  const ptParam = (params.get("pt") || "").trim().toLowerCase();
+  if (ptParam === "kbi" || ptParam === "frz" || ptParam === "mb") return ptParam;
+  return null;
 }
 
 function applyPortalBrand(brandInput) {
@@ -163,19 +171,26 @@ function applyPortalBrand(brandInput) {
   const sideTitle = document.getElementById("sidebarBrandTitle");
   if (sideTitle) sideTitle.innerText = b.shortName;
 
+  const nikInput = document.getElementById("loginNik");
+  if (nikInput) nikInput.placeholder = b.nikHint;
+
   document.title = `${b.shortName} - Employee Self Service`;
   const favicon = document.querySelector('link[rel="icon"]');
   if (favicon) favicon.href = b.logo;
+  const appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+  if (appleIcon) appleIcon.href = b.logo;
+  const manifestLink = document.querySelector('link[rel="manifest"]');
+  if (manifestLink && b.manifest) manifestLink.href = b.manifest;
 
-  const params = new URLSearchParams(window.location.search);
-  const ptParam = (params.get("pt") || "").trim().toLowerCase();
-  const targetPt = ptParam || b.key;
+  const targetPt = getLockedPortalBrand() || b.key;
   document.querySelectorAll(".back-to-absensi-link").forEach((a) => {
-    a.href = targetPt ? `index.html?pt=${targetPt}` : "index.html";
+    a.href = `/${targetPt}`;
   });
 }
 
 function previewBrandFromNik(nikVal) {
+  // Jika dibuka lewat link khusus perusahaan (?pt=mb|frz|kbi), kunci logo tetap sesuai perusahaan tersebut
+  if (getLockedPortalBrand()) return;
   const v = (nikVal || "").trim().toUpperCase();
   if (v.startsWith("FRZ")) applyPortalBrand("PT. Fortune Reef Zona");
   else if (v.startsWith("MB")) applyPortalBrand("Mitra Belanja");
@@ -212,6 +227,12 @@ async function loginEmployee() {
       .eq("id", result.user.id)
       .single();
     if (error || !data) throw new Error("Gagal memuat profil karyawan.");
+
+    const lockedPt = getLockedPortalBrand();
+    const empBrand = getCompanyBranding(data.perusahaan);
+    if (lockedPt && empBrand.key !== lockedPt) {
+      throw new Error(`NIK ini terdaftar di ${empBrand.name}. Silakan masuk melalui portal /${empBrand.key}.`);
+    }
 
     CURRENT_USER = data;
     localStorage.setItem(EMP_USER_KEY, JSON.stringify(data));
@@ -260,7 +281,13 @@ function tryResumeSession() {
       localStorage.removeItem(EMP_USER_KEY);
       return;
     }
-    CURRENT_USER = JSON.parse(cachedUser);
+    const parsedUser = JSON.parse(cachedUser);
+    const lockedPt = getLockedPortalBrand();
+    if (lockedPt && getCompanyBranding(parsedUser.perusahaan).key !== lockedPt) {
+      // Sesi tersimpan milik perusahaan lain -> tampilkan form login perusahaan yang sedang dibuka
+      return;
+    }
+    CURRENT_USER = parsedUser;
     document.getElementById("loginOverlay").style.display = "none";
     document.getElementById("portalContainer").style.display = "flex";
     initPortal();
@@ -284,13 +311,8 @@ function populateSlipYears() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  const params = new URLSearchParams(window.location.search);
-  const ptParam = (params.get("pt") || "").trim().toLowerCase();
-  const savedBrand = (() => { try { return localStorage.getItem("koboi_active_brand"); } catch { return null; } })();
-  if (ptParam) {
-    try { localStorage.setItem("koboi_active_brand", ptParam); } catch (_) {}
-  }
-  applyPortalBrand(ptParam || savedBrand || "kbi");
+  const lockedPt = getLockedPortalBrand();
+  applyPortalBrand(lockedPt || "kbi");
   populateSlipYears();
   tryResumeSession();
 });

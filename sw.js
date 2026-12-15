@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koboi-hris-v9'; // Multi-brand static entry pages (mb.html, frz.html) + OG previews
+const CACHE_NAME = 'koboi-hris-v10'; // Strict multi-brand isolation per URL (/kbi, /frz, /mb) + safe redirect handling
 const LOCAL_ASSETS = [
   './',
   './index.html',
@@ -64,10 +64,47 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Biarkan browser mengikuti redirect Vercel (?pt=mb|frz|kbi) secara native tanpa gangguan SW
+  if (
+    req.mode === 'navigate' &&
+    (url.pathname === '/' || url.pathname === '/index.html') &&
+    url.searchParams.has('pt')
+  ) {
+    return;
+  }
+
+  // Navigasi halaman: Network First + fallback offline sesuai perusahaan yang tepat
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok && !networkRes.redirected && networkRes.type !== 'opaqueredirect') {
+            const clone = networkRes.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          }
+          return networkRes;
+        })
+        .catch(() => {
+          const p = url.pathname.toLowerCase().replace(/\/+$/, '');
+          if (p === '/mb' || p === '/mb.html') return caches.match('./mb.html');
+          if (p === '/frz' || p === '/frz.html') return caches.match('./frz.html');
+          if (p === '/employee.html') return caches.match('./employee.html');
+          return caches.match('./index.html');
+        })
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(req)
       .then((networkRes) => {
-        if (networkRes && networkRes.ok && (url.origin === self.location.origin || EXTERNAL_ASSETS.includes(req.url))) {
+        if (
+          networkRes &&
+          networkRes.ok &&
+          !networkRes.redirected &&
+          networkRes.type !== 'opaqueredirect' &&
+          (url.origin === self.location.origin || EXTERNAL_ASSETS.includes(req.url))
+        ) {
           const clone = networkRes.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
         }

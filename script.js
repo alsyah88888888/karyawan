@@ -65,15 +65,20 @@ function getLockedBrandKey() {
   const params = new URLSearchParams(window.location.search);
   const ptParam = (params.get("pt") || "").trim().toLowerCase();
   if (ptParam && BRAND_CONFIG[ptParam]) {
-    try { localStorage.setItem("koboi_active_brand", ptParam); } catch (_) {}
     return ptParam;
   }
+
+  const path = (window.location.pathname || "/").toLowerCase().replace(/\/+$/, "");
+  if (path === "/mb" || path === "/mb.html") return "mb";
+  if (path === "/frz" || path === "/frz.html") return "frz";
+  if (path === "/kbi" || path === "/kbi.html") return "kbi";
+
   const initial = (typeof window !== "undefined" && window.__INITIAL_BRAND__) ? String(window.__INITIAL_BRAND__).toLowerCase() : "";
   if (initial && BRAND_CONFIG[initial]) {
-    try { localStorage.setItem("koboi_active_brand", initial); } catch (_) {}
     return initial;
   }
-  return null;
+
+  return "kbi";
 }
 
 let LOCKED_BRAND_KEY = getLockedBrandKey();
@@ -133,9 +138,9 @@ function getDistanceFromLatLonInMeters(lat1, lon1, lat2, lon2) {
 
 // --- INITIALIZATION ---
 window.onload = async () => {
-  // Terapkan branding perusahaan sesuai parameter APK (?pt=kbi|frz|mb) atau tersimpan
-  const savedBrand = (() => { try { return localStorage.getItem("koboi_active_brand"); } catch { return null; } })();
-  applyTerminalBrand(LOCKED_BRAND_KEY || savedBrand || "kbi");
+  // Terapkan branding perusahaan STRICT sesuai URL/halaman aktif (jangan pernah tertimpa localStorage perusahaan lain!)
+  LOCKED_BRAND_KEY = getLockedBrandKey();
+  applyTerminalBrand(LOCKED_BRAND_KEY);
 
   // LIVE CLOCK (mulai langsung tanpa menunggu DB)
   const tickClock = () => {
@@ -196,33 +201,27 @@ async function syncDataTerminal() {
     }
   }
 
-  // Populate dropdown (saring sesuai perusahaan jika dibuka dari APK khusus PT, atau tampilkan semua di web holding)
+  // Populate dropdown STRICT hanya karyawan milik perusahaan yang sesuai dengan link (/kbi, /frz, /mb)
   const sel = document.getElementById("namaSelect");
   if (sel) {
     const prevVal = sel.value;
-    let displayList = KARYAWAN;
-    if (LOCKED_BRAND_KEY && BRAND_CONFIG[LOCKED_BRAND_KEY]) {
-      const filtered = KARYAWAN.filter((k) => resolveBrandKeyFromCompany(k.perusahaan) === LOCKED_BRAND_KEY);
-      if (filtered.length > 0) displayList = filtered;
-    }
+    const displayList = KARYAWAN.filter((k) => resolveBrandKeyFromCompany(k.perusahaan) === LOCKED_BRAND_KEY);
 
-    sel.innerHTML = '<option value="">-- Pilih Nama Anda --</option>';
-    displayList.forEach((k) => {
-      const option = document.createElement("option");
-      option.value = k.nama;
-      option.textContent = k.nama;
-      sel.appendChild(option);
-    });
-    if (prevVal) sel.value = prevVal;
-
-    // Jika dibuka di mode web umum (tanpa ?pt=), otomatis ubah logo sesuai perusahaan karyawan yang dipilih
-    sel.onchange = () => {
-      if (LOCKED_BRAND_KEY) return;
-      const chosen = KARYAWAN.find((k) => k.nama === sel.value);
-      if (chosen) {
-        applyTerminalBrand(resolveBrandKeyFromCompany(chosen.perusahaan));
+    if (displayList.length === 0) {
+      sel.innerHTML = '<option value="">-- Belum ada karyawan terdaftar --</option>';
+    } else {
+      sel.innerHTML = '<option value="">-- Pilih Nama Anda --</option>';
+      displayList.forEach((k) => {
+        const option = document.createElement("option");
+        option.value = k.nama;
+        option.textContent = k.nama;
+        sel.appendChild(option);
+      });
+      if (prevVal && displayList.some((k) => k.nama === prevVal)) {
+        sel.value = prevVal;
       }
-    };
+    }
+    sel.onchange = null;
   }
 }
 
@@ -615,6 +614,10 @@ async function prosesAbsen(tipe) {
 
     const info = KARYAWAN.find((k) => k.nama === nama);
     if (!info) throw new Error("Data karyawan tidak ditemukan!");
+    if (resolveBrandKeyFromCompany(info.perusahaan) !== LOCKED_BRAND_KEY) {
+      const targetCfg = BRAND_CONFIG[resolveBrandKeyFromCompany(info.perusahaan)] || BRAND_CONFIG.kbi;
+      throw new Error(`Karyawan ini terdaftar di ${targetCfg.company}. Harap gunakan link absensi /${targetCfg.key}!`);
+    }
 
     const newLog = {
       nama: info.nama,

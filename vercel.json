@@ -8,8 +8,32 @@
     },
     {
       "source": "/index.html",
+      "has": [{ "type": "query", "key": "pt", "value": "MB" }],
+      "destination": "/mb",
+      "statusCode": 302
+    },
+    {
+      "source": "/index.html",
       "has": [{ "type": "query", "key": "pt", "value": "frz" }],
       "destination": "/frz",
+      "statusCode": 302
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "pt", "value": "FRZ" }],
+      "destination": "/frz",
+      "statusCode": 302
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "pt", "value": "kbi" }],
+      "destination": "/kbi",
+      "statusCode": 302
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "pt", "value": "KBI" }],
+      "destination": "/kbi",
       "statusCode": 302
     },
     {
@@ -20,8 +44,32 @@
     },
     {
       "source": "/",
+      "has": [{ "type": "query", "key": "pt", "value": "MB" }],
+      "destination": "/mb",
+      "statusCode": 302
+    },
+    {
+      "source": "/",
       "has": [{ "type": "query", "key": "pt", "value": "frz" }],
       "destination": "/frz",
+      "statusCode": 302
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "pt", "value": "FRZ" }],
+      "destination": "/frz",
+      "statusCode": 302
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "pt", "value": "kbi" }],
+      "destination": "/kbi",
+      "statusCode": 302
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "pt", "value": "KBI" }],
+      "destination": "/kbi",
       "statusCode": 302
     }
   ],
@@ -31,6 +79,12 @@
     { "source": "/kbi", "destination": "/index.html" }
   ],
   "headers": [
+    {
+      "source": "/(mb|frz|kbi|index.html|mb.html|frz.html|employee.html)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

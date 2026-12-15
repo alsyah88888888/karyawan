@@ -2,7 +2,7 @@
   "name": "FRZ HRIS - Presensi Karyawan",
   "short_name": "FRZ Absen",
   "description": "Sistem Absensi dan Portal Karyawan PT Fortune Reef Zona",
-  "start_url": "/index.html?pt=frz",
+  "start_url": "/frz",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1e3a5f",

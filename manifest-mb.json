@@ -2,7 +2,7 @@
   "name": "Mitra Belanja HRIS - Presensi",
   "short_name": "Mitra Belanja",
   "description": "Sistem Absensi dan Portal Karyawan Mitra Belanja",
-  "start_url": "/index.html?pt=mb",
+  "start_url": "/mb",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#2e7d32",

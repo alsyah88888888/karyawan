@@ -17,6 +17,7 @@
 
     <!-- Open Graph / WhatsApp Link Preview -->
     <meta property="og:type" content="website">
+    <meta property="og:url" content="https://karyawan-rosy.vercel.app/kbi">
     <meta property="og:title" content="KOBOI - Terminal Absensi">
     <meta property="og:description" content="Sistem Absensi & Portal Karyawan PT. Kola Borasi Indonesia">
     <meta property="og:image" content="https://karyawan-rosy.vercel.app/logokoboi-icon.png">
@@ -59,7 +60,7 @@
 
             <div class="input-box">
                 <select id="namaSelect">
-                    <option value="">-- Autodetect Required --</option>
+                    <option value="">-- Pilih Nama Anda --</option>
                 </select>
 
                 <div class="btn-group">
@@ -82,7 +83,7 @@
                 <!-- TOMBOL MENU PORTAL KARYAWAN -->
                 <div
                     style="margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center;">
-                    <a id="portalLink" href="employee.html"
+                    <a id="portalLink" href="employee.html?pt=kbi"
                         style="text-decoration: none; color: var(--text-muted); font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s;"
                         onmouseover="this.style.color='var(--primary)'"
                         onmouseout="this.style.color='var(--text-muted)'">
@@ -109,10 +110,11 @@
     </div>
 
     <!-- SUPABASE SDK -->
+    <script>window.__INITIAL_BRAND__ = "kbi";</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- Main Logic -->
-    <script src="script.js?v=20261215_MULTIBRAND"></script>
+    <script src="script.js?v=20261215_MULTIBRAND3"></script>
 
     <!-- PWA SERVICE WORKER & INSTALL LOGIC -->
     <script>

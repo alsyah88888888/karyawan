@@ -2,7 +2,7 @@
   "name": "KOBOI HRIS - Presensi Karyawan",
   "short_name": "KOBOI",
   "description": "Sistem Manajemen Karyawan dan Absensi Pintar PT Kola Borasi Indonesia",
-  "start_url": "/index.html?pt=kbi",
+  "start_url": "/kbi",
   "display": "standalone",
   "background_color": "#020617",
   "theme_color": "#4f46e5",
