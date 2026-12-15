@@ -1420,5 +1420,24 @@ tr:hover { background: #fbfcfe; }
     color: var(--sidebar-bg);
 }
 
+#modalPkwtAdmin .form-group input,
+#modalPkwtAdmin .form-group select {
+    padding: 0.65rem 0.9rem;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 0.88rem;
+    color: var(--text-main);
+    background: #ffffff;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#modalPkwtAdmin .form-group input:focus,
+#modalPkwtAdmin .form-group select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+}
+
 
 
