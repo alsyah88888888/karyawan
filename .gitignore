@@ -29,6 +29,7 @@ android-mb/app/build/
 apk-releases/
 *.keystore
 *.apk
+!downloads/*.apk
 *.aab
 *.idsig
 *.log
