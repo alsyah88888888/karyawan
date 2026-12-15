@@ -1623,12 +1623,67 @@
         </div>
     </div>
 
+    <!-- MODAL EDIT PENGAJUAN CUTI (KHUSUS SUPER ADMIN) -->
+    <div id="modalEditLeave" class="modal" style="display: none; z-index: 2550;" onclick="if(event.target===this) tutupModalEditLeave()">
+        <div class="modal-content" style="max-width: 560px; width: 94%; border-radius: 20px; padding: 0; overflow: hidden;">
+            <div style="background: linear-gradient(135deg, #0f172a 0%, #312e81 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800;">Edit Pengajuan Cuti (Super Admin)</h3>
+                    <p id="editLeaveEmpLabel" style="margin: 3px 0 0; font-size: 0.78rem; color: #cbd5e1;">-</p>
+                </div>
+                <button type="button" onclick="tutupModalEditLeave()" style="background: rgba(255,255,255,0.16); color: white; border: none; width: 32px; height: 32px; border-radius: 8px; font-size: 1.2rem; cursor: pointer;">×</button>
+            </div>
+            <div style="padding: 20px 22px; display: flex; flex-direction: column; gap: 12px;">
+                <input type="hidden" id="editLeaveId">
+                <div class="form-group">
+                    <label>Jenis Cuti / Izin</label>
+                    <select id="editLeaveType" class="form-input">
+                        <option value="CUTI TAHUNAN">CUTI TAHUNAN</option>
+                        <option value="SAKIT">SAKIT</option>
+                        <option value="IZIN KHUSUS">IZIN KHUSUS</option>
+                        <option value="LAINNYA">LAINNYA</option>
+                    </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <div class="form-group">
+                        <label>Tanggal Mulai</label>
+                        <input type="date" id="editLeaveStart" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label>Tanggal Selesai</label>
+                        <input type="date" id="editLeaveEnd" class="form-input">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Alasan Pengajuan</label>
+                    <textarea id="editLeaveReason" class="form-input" rows="3" style="resize: vertical;"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="editLeaveStatus" class="form-input" onchange="document.getElementById('editLeaveRejWrap').style.display = this.value === 'REJECTED' ? 'flex' : 'none';">
+                        <option value="PENDING">PENDING</option>
+                        <option value="APPROVED">APPROVED</option>
+                        <option value="REJECTED">REJECTED</option>
+                    </select>
+                </div>
+                <div class="form-group" id="editLeaveRejWrap" style="display: none;">
+                    <label>Alasan Penolakan</label>
+                    <input type="text" id="editLeaveRejectionReason" class="form-input" placeholder="Opsional...">
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+                    <button type="button" class="btn btn-outline" onclick="tutupModalEditLeave()">Batal</button>
+                    <button type="button" class="btn btn-primary" onclick="simpanEditLeave()" style="font-weight: 800;">Simpan Perubahan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script>window.__ADMIN_PAGE_SCOPE__ = "ALL";</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="pkwt-template.js?v=20261215_PKWT7"></script>
-    <script src="admin.js?v=20261215_PKWT6"></script>
+    <script src="admin.js?v=20261215_CUTI1"></script>
     <script>
         // Initialize Lucide Icons
         lucide.createIcons();

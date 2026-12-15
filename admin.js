@@ -5125,6 +5125,8 @@ async function cetakSemuaSlipJPG() {
 }
 
 // --- MANAJEMEN CUTI (ADMIN) ---
+let ALL_LEAVES = [];
+
 async function fetchLeaveRequests() {
   const { data: leaves, error } = await supabaseClient
     .from("leave_requests")
@@ -5143,14 +5145,17 @@ async function fetchLeaveRequests() {
     return;
   }
 
+  ALL_LEAVES = leaves || [];
+
   const allowedEmpIds = (ACTIVE_COMPANY && ACTIVE_COMPANY !== "ALL")
     ? new Set(getFilteredKaryawan().map(k => String(k.id)))
     : null;
 
   const filteredLeaves = allowedEmpIds
-    ? (leaves || []).filter(lv => allowedEmpIds.has(String(lv.employee_id)))
-    : (leaves || []);
+    ? ALL_LEAVES.filter(lv => allowedEmpIds.has(String(lv.employee_id)))
+    : ALL_LEAVES;
 
+  const isSuperAdmin = ADMIN_USER?.role === "super_admin";
   const body = document.getElementById("adminLeaveBody");
   if (!body) return;
 
@@ -5165,10 +5170,26 @@ async function fetchLeaveRequests() {
 
   const html = filteredLeaves.map((lv, idx) => {
     const statusClass = lv.status === "APPROVED" ? "badge-success" : (lv.status === "REJECTED" ? "badge-danger" : "badge-warning");
-    const actions = lv.status === "PENDING" ? `
+    const statusActions = lv.status === "PENDING" ? `
             <button class="btn btn-primary btn-small" onclick="processLeave('${lv.id}', 'APPROVED', '${lv.employee_id}')">Setujui</button>
             <button class="btn btn-danger btn-small" onclick="processLeave('${lv.id}', 'REJECTED', '${lv.employee_id}')">Tolak</button>
-        ` : (lv.status === "REJECTED" && lv.rejection_reason ? `<span style="font-size:0.8em; color:var(--text-muted);">Alasan: ${escapeHtml(lv.rejection_reason)}</span>` : "-");
+        ` : (lv.status === "REJECTED" && lv.rejection_reason ? `<span style="font-size:0.78em; color:var(--text-muted);">Alasan: ${escapeHtml(lv.rejection_reason)}</span>` : "");
+
+    const superAdminControls = isSuperAdmin ? `
+            <button class="btn btn-primary btn-small" style="background:#25d366; border:none; padding: 5px 7px;" onclick="kirimCutiKeWaAdmin('${lv.id}')" title="Kirim Surat Cuti ke WA +6281386175161">
+              <i data-lucide="message-circle" style="width:14px; height:14px;"></i>
+            </button>
+            <button class="btn btn-outline btn-small" style="padding: 5px 7px;" onclick="bukaModalEditLeave('${lv.id}')" title="Edit Pengajuan Cuti (Super Admin)">
+              <i data-lucide="edit-3" style="width:14px; height:14px;"></i>
+            </button>
+            <button class="btn btn-danger btn-small" style="padding: 5px 7px;" onclick="hapusLeaveRequest('${lv.id}')" title="Hapus Pengajuan Cuti (Super Admin)">
+              <i data-lucide="trash-2" style="width:14px; height:14px;"></i>
+            </button>
+        ` : "";
+
+    const combinedActions = (statusActions || superAdminControls)
+      ? `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${statusActions}${superAdminControls}</div>`
+      : "-";
 
     const url = signedUrls[idx];
     const lampiranHtml = (url && url.startsWith("https://"))
@@ -5183,11 +5204,132 @@ async function fetchLeaveRequests() {
                 <td>${escapeHtml(lv.reason)}</td>
                 <td>${lampiranHtml}</td>
                 <td><span class="badge ${statusClass}">${escapeHtml(lv.status)}</span></td>
-                <td>${actions}</td>
+                <td>${combinedActions}</td>
             </tr>
         `;
   }).join("");
   body.innerHTML = html || '<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--text-muted);">Belum ada pengajuan cuti.</td></tr>';
+  if (typeof lucide !== "undefined") lucide.createIcons();
+}
+
+function bukaModalEditLeave(leaveId) {
+  if (ADMIN_USER?.role !== "super_admin") {
+    return showToast("Hanya Super Admin yang dapat mengedit pengajuan cuti.", "error");
+  }
+  const lv = ALL_LEAVES.find((x) => String(x.id) === String(leaveId));
+  if (!lv) return;
+
+  document.getElementById("editLeaveId").value = lv.id;
+  document.getElementById("editLeaveEmpLabel").innerText = `${lv.karyawan?.nama || "-"} (${lv.karyawan?.perusahaan || "PT. Kola Borasi Indonesia"})`;
+  const typeSel = document.getElementById("editLeaveType");
+  if (typeSel) {
+    const val = lv.type || "LAINNYA";
+    if (!Array.from(typeSel.options).some((o) => o.value === val)) {
+      const opt = document.createElement("option");
+      opt.value = val;
+      opt.textContent = val;
+      typeSel.appendChild(opt);
+    }
+    typeSel.value = val;
+  }
+  document.getElementById("editLeaveStart").value = lv.start_date || "";
+  document.getElementById("editLeaveEnd").value = lv.end_date || "";
+  document.getElementById("editLeaveReason").value = lv.reason || "";
+  document.getElementById("editLeaveStatus").value = lv.status || "PENDING";
+  document.getElementById("editLeaveRejectionReason").value = lv.rejection_reason || "";
+  document.getElementById("editLeaveRejWrap").style.display = lv.status === "REJECTED" ? "flex" : "none";
+
+  document.getElementById("modalEditLeave").style.display = "flex";
+}
+
+function tutupModalEditLeave() {
+  const m = document.getElementById("modalEditLeave");
+  if (m) m.style.display = "none";
+}
+
+async function simpanEditLeave() {
+  if (ADMIN_USER?.role !== "super_admin") {
+    return showToast("Hanya Super Admin yang dapat mengedit pengajuan cuti.", "error");
+  }
+  const id = document.getElementById("editLeaveId").value;
+  const type = document.getElementById("editLeaveType").value;
+  const start_date = document.getElementById("editLeaveStart").value;
+  const end_date = document.getElementById("editLeaveEnd").value;
+  const reason = (document.getElementById("editLeaveReason").value || "").trim();
+  const status = document.getElementById("editLeaveStatus").value;
+  const rejection_reason = status === "REJECTED"
+    ? ((document.getElementById("editLeaveRejectionReason").value || "").trim() || null)
+    : null;
+
+  if (!start_date || !end_date) return alert("Tanggal mulai dan selesai wajib diisi!");
+  if (end_date < start_date) return alert("Tanggal selesai tidak boleh lebih awal dari tanggal mulai!");
+  if (!reason) return alert("Alasan pengajuan wajib diisi!");
+
+  showLoading(true);
+  try {
+    const { error } = await supabaseClient
+      .from("leave_requests")
+      .update({ type, start_date, end_date, reason, status, rejection_reason })
+      .eq("id", id);
+    if (error) throw error;
+
+    tutupModalEditLeave();
+    showToast("Pengajuan cuti berhasil diperbarui.", "success");
+    logAudit("Edit Cuti (Super Admin)", `leave_requests.id=${id} -> ${type} (${start_date} s/d ${end_date}) [${status}]`);
+    fetchLeaveRequests();
+  } catch (e) {
+    showToast("Gagal memperbarui cuti: " + (e.message || e), "error");
+  } finally {
+    showLoading(false);
+  }
+}
+
+async function hapusLeaveRequest(leaveId) {
+  if (ADMIN_USER?.role !== "super_admin") {
+    return showToast("Hanya Super Admin yang dapat menghapus pengajuan cuti.", "error");
+  }
+  const lv = ALL_LEAVES.find((x) => String(x.id) === String(leaveId));
+  const label = lv ? `${lv.karyawan?.nama || "Karyawan"} (${lv.start_date} s/d ${lv.end_date})` : `#${leaveId}`;
+  if (!confirm(`Hapus permanen data pengajuan cuti milik ${label}?`)) return;
+
+  showLoading(true);
+  try {
+    const { error } = await supabaseClient
+      .from("leave_requests")
+      .delete()
+      .eq("id", leaveId);
+    if (error) throw error;
+
+    showToast("Data pengajuan cuti berhasil dihapus.", "success");
+    logAudit("Hapus Cuti (Super Admin)", `leave_requests.id=${leaveId} (${label})`);
+    fetchLeaveRequests();
+  } catch (e) {
+    showToast("Gagal menghapus cuti: " + (e.message || e), "error");
+  } finally {
+    showLoading(false);
+  }
+}
+
+async function kirimCutiKeWaAdmin(leaveId) {
+  showLoading(true);
+  try {
+    const token = localStorage.getItem("hris_token") || "";
+    const res = await fetch(`${SB_URL}/functions/v1/send-leave-notification`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ leaveRequestId: Number(leaveId), event: "resend_admin" }),
+    });
+    const out = await res.json();
+    if (!res.ok || out.error) throw new Error(out.error || "Gagal mengirim WA");
+    showToast("Surat pengajuan cuti berhasil dikirim ke WA +6281386175161!", "success");
+  } catch (e) {
+    showToast("Gagal mengirim ke WA: " + (e.message || e), "error");
+  } finally {
+    showLoading(false);
+  }
 }
 
 async function processLeave(requestId, status, employeeId) {

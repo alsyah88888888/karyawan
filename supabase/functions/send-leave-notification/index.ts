@@ -17,7 +17,21 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const WA_GATEWAY_URL = Deno.env.get("WA_GATEWAY_URL")!;
 const WA_GATEWAY_SECRET = Deno.env.get("WA_GATEWAY_SECRET")!;
-const ADMIN_NOTIFY_PHONE = Deno.env.get("ADMIN_NOTIFY_PHONE")!;
+const ADMIN_NOTIFY_PHONE = Deno.env.get("ADMIN_NOTIFY_PHONE") || "6281386175161";
+
+function getAdminLinkForCompany(perusahaan?: string | null) {
+  const lower = (perusahaan || "").toLowerCase();
+  if (lower.includes("fortune") || lower.includes("frz")) return "https://karyawan-rosy.vercel.app/admin-frz";
+  if (lower.includes("mitra") || lower === "mb") return "https://karyawan-rosy.vercel.app/admin-mb";
+  return "https://karyawan-rosy.vercel.app/admin-kbi";
+}
+
+function calcCalendarDays(startIso: string, endIso: string) {
+  const s = new Date(`${startIso}T00:00:00+07:00`);
+  const e = new Date(`${endIso}T00:00:00+07:00`);
+  if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) return 1;
+  return Math.round((e.getTime() - s.getTime()) / 86400000) + 1;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,14 +79,14 @@ Deno.serve(async (req) => {
 
   try {
     const { leaveRequestId, event } = await req.json();
-    if (!leaveRequestId || !["new_request", "approved", "rejected"].includes(event)) {
-      return json({ error: "leaveRequestId dan event (new_request/approved/rejected) wajib diisi" }, 400);
+    if (!leaveRequestId || !["new_request", "resend_admin", "approved", "rejected"].includes(event)) {
+      return json({ error: "leaveRequestId dan event (new_request/resend_admin/approved/rejected) wajib diisi" }, 400);
     }
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
     const { data: lv, error: lvErr } = await supabase
       .from("leave_requests")
-      .select("id, employee_id, status, type, start_date, end_date, reason, rejection_reason, karyawan(nama, nomor_wa, sisa_cuti, perusahaan)")
+      .select("id, employee_id, status, type, start_date, end_date, reason, rejection_reason, attachment_url, karyawan(nama, nik, dept, jabatan, nomor_wa, sisa_cuti, perusahaan)")
       .eq("id", leaveRequestId)
       .single();
 
@@ -85,7 +99,7 @@ Deno.serve(async (req) => {
       approved: "APPROVED",
       rejected: "REJECTED",
     };
-    if (String(lv.status || "").toUpperCase() !== expectedStatus[event]) {
+    if (expectedStatus[event] && String(lv.status || "").toUpperCase() !== expectedStatus[event]) {
       return json({ error: `Status cuti saat ini (${lv.status}) tidak sesuai dengan event ${event}` }, 409);
     }
 
@@ -119,30 +133,51 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (event === "new_request") {
-      if (!isAuthorizedAdmin && !isOwner) return json({ error: "Tidak diizinkan" }, 403);
+    if (event === "new_request" || event === "resend_admin") {
+      if (event === "new_request" && !isAuthorizedAdmin && !isOwner) return json({ error: "Tidak diizinkan" }, 403);
+      if (event === "resend_admin" && !isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim ulang pengajuan cuti" }, 403);
       if (!ADMIN_NOTIFY_PHONE) return json({ error: "ADMIN_NOTIFY_PHONE belum di-set" }, 500);
 
+      let attachmentNote = "-";
+      if (lv.attachment_url) {
+        const { data: signed } = await supabase.storage
+          .from("leave-attachments")
+          .createSignedUrl(lv.attachment_url, 7 * 24 * 3600);
+        attachmentNote = signed?.signedUrl ? signed.signedUrl : "Terlampir di Dashboard Admin";
+      }
+
+      const durasi = calcCalendarDays(lv.start_date, lv.end_date);
+      const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
+      const adminLink = getAdminLinkForCompany(perusahaan);
+
       const pesan =
-        `📋 *Pengajuan Cuti Baru*\n\n` +
-        `${karyawan?.nama} mengajukan *${lv.type}*\n` +
-        `${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}\n` +
-        `Alasan: ${lv.reason}\n\n` +
-        `Buka admin panel untuk memproses.\n` +
-        `_Pesan otomatis - HRIS KOBOI_`;
+        `📋 *SURAT PENGAJUAN CUTI / IZIN*\n` +
+        `_${perusahaan}_\n\n` +
+        `👤 *Nama:* ${karyawan?.nama || "-"}\n` +
+        `🆔 *NIK:* ${karyawan?.nik || "-"}\n` +
+        `💼 *Jabatan / Divisi:* ${karyawan?.jabatan || "-"} / ${karyawan?.dept || "-"}\n` +
+        `📌 *Jenis:* ${lv.type}\n` +
+        `📅 *Periode:* ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} (${durasi} hari)\n` +
+        `📝 *Alasan:* ${lv.reason || "-"}\n` +
+        `📎 *Lampiran:* ${attachmentNote}\n` +
+        `🔖 *Status:* ${lv.status}\n\n` +
+        `Proses pengajuan di Dashboard Admin:\n${adminLink}\n\n` +
+        `_Notifikasi otomatis - HRIS_`;
+
       await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
     } else {
       if (!isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim notifikasi keputusan" }, 403);
       if (!karyawan?.nomor_wa) return json({ error: "Karyawan tidak punya nomor WA" }, 400);
 
+      const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
       const pesan =
         event === "approved"
-          ? `✅ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) telah *DISETUJUI*.\nSisa cuti Anda sekarang: *${karyawan.sisa_cuti ?? 0} hari*.\n\n_Pesan otomatis - HRIS KOBOI_`
-          : `❌ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) *DITOLAK*.${lv.rejection_reason ? `\nAlasan: ${lv.rejection_reason}` : ""}\nSilakan hubungi atasan untuk info lebih lanjut.\n\n_Pesan otomatis - HRIS KOBOI_`;
+          ? `✅ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) telah *DISETUJUI*.\nSisa cuti Anda sekarang: *${karyawan.sisa_cuti ?? 0} hari*.\n\n_Pesan otomatis - ${perusahaan}_`
+          : `❌ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) *DITOLAK*.${lv.rejection_reason ? `\nAlasan: ${lv.rejection_reason}` : ""}\nSilakan hubungi atasan untuk info lebih lanjut.\n\n_Pesan otomatis - ${perusahaan}_`;
       await kirimWA(karyawan.nomor_wa, pesan);
     }
 
-    return json({ ok: true });
+    return json({ ok: true, target: (event === "new_request" || event === "resend_admin") ? ADMIN_NOTIFY_PHONE : karyawan?.nomor_wa });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
   }

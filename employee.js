@@ -576,15 +576,29 @@ async function submitLeave() {
 
     if (error) throw error;
 
+    let waSent = false;
     try {
-      await supabaseClient.functions.invoke("send-leave-notification", {
-        body: { leaveRequestId: inserted.id, event: "new_request" },
+      const empToken = getEmployeeToken() || "";
+      const waRes = await fetch(`${SB_URL}/functions/v1/send-leave-notification`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${empToken}`,
+        },
+        body: JSON.stringify({ leaveRequestId: inserted.id, event: "new_request" }),
       });
+      const waJson = await waRes.json().catch(() => ({}));
+      if (waRes.ok && waJson?.ok) waSent = true;
+      else console.warn("Respons WA notifikasi cuti:", waRes.status, waJson);
     } catch (notifErr) {
       console.warn("Gagal kirim notifikasi WA:", notifErr);
     }
 
-    alert("Pengajuan cuti berhasil dikirim! Menunggu persetujuan HR.");
+    alert(
+      waSent
+        ? "Pengajuan cuti berhasil dikirim & notifikasi WA otomatis sudah diteruskan ke HR/Pimpinan!"
+        : "Pengajuan cuti berhasil tersimpan di sistem! Menunggu persetujuan HR."
+    );
     document.getElementById("leaveStart").value = "";
     document.getElementById("leaveEnd").value = "";
     document.getElementById("leaveReason").value = "";
