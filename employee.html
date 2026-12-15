@@ -29,14 +29,14 @@
     <div id="loginOverlay" class="login-overlay">
         <div class="login-box">
             <div class="brand">
-                <img src="logokoboi.png" alt="KOBOI">
-                <h1>ESS PORTAL</h1>
+                <img id="loginBrandLogo" src="logokoboi.png" alt="KOBOI">
+                <h1 id="loginBrandTitle">ESS PORTAL</h1>
             </div>
             <p>Silakan masuk menggunakan NIK dan PIN Anda.</p>
             <form onsubmit="event.preventDefault(); loginEmployee();">
                 <div class="form-group">
                     <label>NIK Karyawan</label>
-                    <input type="text" id="loginNik" placeholder="KBI-XXXXXX" autocomplete="username">
+                    <input type="text" id="loginNik" placeholder="KBI / FRZ / MB-XXXXXX" autocomplete="username" oninput="previewBrandFromNik(this.value)">
                 </div>
                 <div class="form-group">
                     <label>PIN Absensi</label>
@@ -46,7 +46,7 @@
             </form>
             <div id="loginError" class="error-msg"></div>
             <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 20px;">
-                <a href="index.html" style="text-decoration: none; color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">← Kembali ke Menu Absensi</a>
+                <a class="back-to-absensi-link" href="index.html" style="text-decoration: none; color: var(--text-muted); font-size: 0.8rem; font-weight: 600;">← Kembali ke Menu Absensi</a>
             </div>
         </div>
     </div>
@@ -56,8 +56,8 @@
         <!-- SIDEBAR -->
         <aside class="sidebar">
             <div class="brand">
-                <img src="logokoboi.png" alt="Logo">
-                <h1>KOBOI</h1>
+                <img id="sidebarBrandLogo" src="logokoboi.png" alt="Logo">
+                <h1 id="sidebarBrandTitle">KOBOI</h1>
             </div>
             <nav class="nav-menu">
                 <a href="#" class="nav-link active" aria-label="Dashboard" title="Dashboard" onclick="switchTab('tabDashboard', event)">
@@ -77,7 +77,7 @@
                 <button class="btn-logout" onclick="logout()" style="margin-bottom: 15px;">
                     <i data-lucide="log-out"></i> <span>Keluar Portal</span>
                 </button>
-                <a href="index.html" class="nav-link" style="color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 15px;">
+                <a class="nav-link back-to-absensi-link" href="index.html" style="color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 15px;">
                     <i data-lucide="arrow-left-circle"></i> <span>Kembali ke Absensi</span>
                 </a>
             </div>
@@ -91,7 +91,7 @@
                     <p id="userDept">Departemen: --</p>
                 </div>
                 <div class="mobile-header-actions">
-                    <a href="index.html" class="mobile-action-btn" title="Kembali ke Absensi" aria-label="Kembali ke Absensi">
+                    <a href="index.html" class="mobile-action-btn back-to-absensi-link" title="Kembali ke Absensi" aria-label="Kembali ke Absensi">
                         <i data-lucide="arrow-left-circle"></i>
                     </a>
                     <button type="button" class="mobile-action-btn danger" onclick="logout()" title="Keluar Portal" aria-label="Keluar Portal">

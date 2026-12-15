@@ -20,6 +20,12 @@ build/
 android/.gradle/
 android/build/
 android/app/build/
+android-frz/.gradle/
+android-frz/build/
+android-frz/app/build/
+android-mb/.gradle/
+android-mb/build/
+android-mb/app/build/
 *.keystore
 *.apk
 *.aab

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koboi-hris-v7'; // Full-stack audit fix: ignoreSearch, Supabase SDK cache, bypass POST/API
+const CACHE_NAME = 'koboi-hris-v8'; // Multi-brand logos & manifests (KBI, FRZ, Mitra Belanja)
 const LOCAL_ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,14 @@ const LOCAL_ASSETS = [
   './script.js',
   './employee.js',
   './logokoboi.png',
-  './manifest.json'
+  './logokoboi-icon.png',
+  './logofrz.png',
+  './logofrz-icon.png',
+  './logomitrabelanja.png',
+  './logomitrabelanja-icon.png',
+  './manifest.json',
+  './manifest-frz.json',
+  './manifest-mb.json'
 ];
 const EXTERNAL_ASSETS = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',

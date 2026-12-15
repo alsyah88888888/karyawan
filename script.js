@@ -23,6 +23,91 @@ let allLogs = [];
 let bypassWiFi = false;
 let isNetworkValid = false;
 
+// --- KONFIGURASI MULTI-BRAND PERUSAHAAN (KBI / FRZ / MITRA BELANJA) ---
+const BRAND_CONFIG = {
+  kbi: {
+    key: "kbi",
+    company: "PT. Kola Borasi Indonesia",
+    title: "PT. KOLA BORASI INDONESIA",
+    shortName: "KOBOI",
+    logo: "logokoboi.png",
+    lightBg: false,
+    manifest: "manifest.json",
+  },
+  frz: {
+    key: "frz",
+    company: "PT. Fortune Reef Zona",
+    title: "PT. FORTUNE REEF ZONA",
+    shortName: "FRZ",
+    logo: "logofrz-icon.png",
+    lightBg: true,
+    manifest: "manifest-frz.json",
+  },
+  mb: {
+    key: "mb",
+    company: "Mitra Belanja",
+    title: "MITRA BELANJA",
+    shortName: "Mitra Belanja",
+    logo: "logomitrabelanja-icon.png",
+    lightBg: true,
+    manifest: "manifest-mb.json",
+  },
+};
+
+function resolveBrandKeyFromCompany(compName) {
+  const c = (compName || "").toLowerCase();
+  if (c.includes("fortune") || c.includes("frz")) return "frz";
+  if (c.includes("mitra") || c === "mb") return "mb";
+  return "kbi";
+}
+
+function getLockedBrandKey() {
+  const params = new URLSearchParams(window.location.search);
+  const ptParam = (params.get("pt") || "").trim().toLowerCase();
+  if (ptParam && BRAND_CONFIG[ptParam]) {
+    try { localStorage.setItem("koboi_active_brand", ptParam); } catch (_) {}
+    return ptParam;
+  }
+  return null;
+}
+
+let LOCKED_BRAND_KEY = getLockedBrandKey();
+
+function applyTerminalBrand(brandKey) {
+  const cfg = BRAND_CONFIG[brandKey] || BRAND_CONFIG.kbi;
+  const logoEl = document.getElementById("terminalLogo");
+  if (logoEl) {
+    logoEl.src = cfg.logo;
+    logoEl.alt = cfg.shortName + " Logo";
+    if (cfg.lightBg) {
+      logoEl.style.background = "#ffffff";
+      logoEl.style.padding = "6px";
+      logoEl.style.borderRadius = "16px";
+    } else {
+      logoEl.style.background = "";
+      logoEl.style.padding = "";
+      logoEl.style.borderRadius = "";
+    }
+  }
+
+  const titleEl = document.getElementById("companyTitle");
+  if (titleEl) titleEl.innerText = cfg.title;
+
+  document.title = `${cfg.shortName} - Terminal Absensi`;
+
+  const favicon = document.querySelector('link[rel="icon"]');
+  if (favicon) favicon.href = cfg.logo;
+  const appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+  if (appleIcon) appleIcon.href = cfg.logo;
+  const manifestLink = document.querySelector('link[rel="manifest"]');
+  if (manifestLink) manifestLink.href = cfg.manifest;
+
+  const portalLink = document.getElementById("portalLink");
+  if (portalLink) {
+    portalLink.href = LOCKED_BRAND_KEY ? `employee.html?pt=${LOCKED_BRAND_KEY}` : "employee.html";
+  }
+}
+
 // --- KONFIGURASI GPS KANTOR ---
 // Diperbarui dari kode Embed Google Maps (Iframe)
 const OFFICE_LAT = -6.487233033247547;
@@ -43,6 +128,10 @@ function getDistanceFromLatLonInMeters(lat1, lon1, lat2, lon2) {
 
 // --- INITIALIZATION ---
 window.onload = async () => {
+  // Terapkan branding perusahaan sesuai parameter APK (?pt=kbi|frz|mb) atau tersimpan
+  const savedBrand = (() => { try { return localStorage.getItem("koboi_active_brand"); } catch { return null; } })();
+  applyTerminalBrand(LOCKED_BRAND_KEY || savedBrand || "kbi");
+
   // LIVE CLOCK (mulai langsung tanpa menunggu DB)
   const tickClock = () => {
     const now = new Date();
@@ -102,16 +191,33 @@ async function syncDataTerminal() {
     }
   }
 
-  // Populate dropdown
+  // Populate dropdown (saring sesuai perusahaan jika dibuka dari APK khusus PT, atau tampilkan semua di web holding)
   const sel = document.getElementById("namaSelect");
   if (sel) {
+    const prevVal = sel.value;
+    let displayList = KARYAWAN;
+    if (LOCKED_BRAND_KEY && BRAND_CONFIG[LOCKED_BRAND_KEY]) {
+      const filtered = KARYAWAN.filter((k) => resolveBrandKeyFromCompany(k.perusahaan) === LOCKED_BRAND_KEY);
+      if (filtered.length > 0) displayList = filtered;
+    }
+
     sel.innerHTML = '<option value="">-- Pilih Nama Anda --</option>';
-    KARYAWAN.forEach((k) => {
+    displayList.forEach((k) => {
       const option = document.createElement("option");
       option.value = k.nama;
       option.textContent = k.nama;
       sel.appendChild(option);
     });
+    if (prevVal) sel.value = prevVal;
+
+    // Jika dibuka di mode web umum (tanpa ?pt=), otomatis ubah logo sesuai perusahaan karyawan yang dipilih
+    sel.onchange = () => {
+      if (LOCKED_BRAND_KEY) return;
+      const chosen = KARYAWAN.find((k) => k.nama === sel.value);
+      if (chosen) {
+        applyTerminalBrand(resolveBrandKeyFromCompany(chosen.perusahaan));
+      }
+    };
   }
 }
 

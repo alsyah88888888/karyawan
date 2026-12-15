@@ -165,17 +165,22 @@ function updateCompanyUI() {
     modalComp.value = normActive;
   }
 
-  // 5. Update badge di sidebar kiri
+  // 5. Update badge & logo di sidebar kiri
   const badge = document.getElementById("sidebarCompanyBadge");
+  const sideLogo = document.querySelector("#mainSidebar .brand img");
   if (badge) {
     if (normActive === "PT. Kola Borasi Indonesia") {
       badge.innerText = "PT. Kola Borasi Indonesia";
+      if (sideLogo) { sideLogo.src = "logokoboi.png"; sideLogo.style.background = ""; }
     } else if (normActive === "PT. Fortune Reef Zona") {
       badge.innerText = "PT. Fortune Reef Zona";
+      if (sideLogo) { sideLogo.src = "logofrz-icon.png"; sideLogo.style.background = "#ffffff"; }
     } else if (normActive === "Mitra Belanja") {
       badge.innerText = "Mitra Belanja";
+      if (sideLogo) { sideLogo.src = "logomitrabelanja-icon.png"; sideLogo.style.background = "#ffffff"; }
     } else {
       badge.innerText = "Holding (Semua PT)";
+      if (sideLogo) { sideLogo.src = "logokoboi.png"; sideLogo.style.background = ""; }
     }
     badge.style.display = "inline-block";
   }
@@ -569,13 +574,13 @@ function getCompanyBranding(k) {
     return {
       name: "PT. FORTUNE REEF ZONA",
       address: "Sentra Bisnis Fortune, Kawasan Niaga & Distribusi, Bogor",
-      logo: "logokoboi.png"
+      logo: "logofrz-icon.png"
     };
   } else if (comp === "Mitra Belanja") {
     return {
       name: "MITRA BELANJA",
       address: "Pusat Distribusi & Retail Mitra Belanja",
-      logo: "logokoboi.png"
+      logo: "logomitrabelanja-icon.png"
     };
   }
   return {

@@ -40,7 +40,7 @@
                 <p id="liveDate"
                     style="font-size: 0.85rem; color: var(--text-muted); margin-top: -5px; margin-bottom: 15px; font-weight: 500;">
                 </p>
-                <p onclick="hiddenLogin()" style="cursor: default;">PT. KOLA BORASI INDONESIA</p>
+                <p id="companyTitle" onclick="hiddenLogin()" style="cursor: default;">PT. KOLA BORASI INDONESIA</p>
             </header>
 
             <div class="cam-box">
@@ -74,7 +74,7 @@
                 <!-- TOMBOL MENU PORTAL KARYAWAN -->
                 <div
                     style="margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center;">
-                    <a href="employee.html"
+                    <a id="portalLink" href="employee.html"
                         style="text-decoration: none; color: var(--text-muted); font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s;"
                         onmouseover="this.style.color='var(--primary)'"
                         onmouseout="this.style.color='var(--text-muted)'">
@@ -104,7 +104,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <!-- Main Logic -->
-    <script src="script.js?v=20261215_HARDENED"></script>
+    <script src="script.js?v=20261215_MULTIBRAND"></script>
 
     <!-- PWA SERVICE WORKER & INSTALL LOGIC -->
     <script>

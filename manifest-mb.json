@@ -1,0 +1,28 @@
+{
+  "name": "Mitra Belanja HRIS - Presensi",
+  "short_name": "Mitra Belanja",
+  "description": "Sistem Absensi dan Portal Karyawan Mitra Belanja",
+  "start_url": "/index.html?pt=mb",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2e7d32",
+  "orientation": "portrait",
+  "categories": ["business", "productivity", "utilities"],
+  "lang": "id-ID",
+  "dir": "ltr",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "logomitrabelanja-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "logomitrabelanja-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

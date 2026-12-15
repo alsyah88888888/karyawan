@@ -131,12 +131,55 @@ function getCompanyBranding(perusahaan) {
   const name = (perusahaan || "PT. Kola Borasi Indonesia").trim();
   const lower = name.toLowerCase();
   if (lower.includes("fortune") || lower.includes("frz")) {
-    return { name: "PT. FORTUNE REEF ZONA", subtitle: "Human Resource Information System" };
+    return { key: "frz", shortName: "FRZ", name: "PT. FORTUNE REEF ZONA", subtitle: "Human Resource Information System", logo: "logofrz-icon.png", lightBg: true };
   }
-  if (lower.includes("mitra")) {
-    return { name: "MITRA BELANJA", subtitle: "Human Resource Information System" };
+  if (lower.includes("mitra") || lower === "mb") {
+    return { key: "mb", shortName: "MITRA BELANJA", name: "MITRA BELANJA", subtitle: "Human Resource Information System", logo: "logomitrabelanja-icon.png", lightBg: true };
   }
-  return { name: name.toUpperCase(), subtitle: "Human Resource Information System" };
+  return { key: "kbi", shortName: "KOBOI", name: name.toUpperCase(), subtitle: "Human Resource Information System", logo: "logokoboi.png", lightBg: false };
+}
+
+function applyPortalBrand(brandInput) {
+  const b = getCompanyBranding(brandInput);
+  const styleLogo = (el) => {
+    if (!el) return;
+    el.src = b.logo;
+    el.alt = b.shortName;
+    if (b.lightBg) {
+      el.style.background = "#ffffff";
+      el.style.padding = "4px";
+      el.style.borderRadius = "10px";
+    } else {
+      el.style.background = "";
+      el.style.padding = "";
+      el.style.borderRadius = "";
+    }
+  };
+  styleLogo(document.getElementById("loginBrandLogo"));
+  styleLogo(document.getElementById("sidebarBrandLogo"));
+
+  const loginTitle = document.getElementById("loginBrandTitle");
+  if (loginTitle) loginTitle.innerText = `${b.shortName} PORTAL`;
+  const sideTitle = document.getElementById("sidebarBrandTitle");
+  if (sideTitle) sideTitle.innerText = b.shortName;
+
+  document.title = `${b.shortName} - Employee Self Service`;
+  const favicon = document.querySelector('link[rel="icon"]');
+  if (favicon) favicon.href = b.logo;
+
+  const params = new URLSearchParams(window.location.search);
+  const ptParam = (params.get("pt") || "").trim().toLowerCase();
+  const targetPt = ptParam || b.key;
+  document.querySelectorAll(".back-to-absensi-link").forEach((a) => {
+    a.href = targetPt ? `index.html?pt=${targetPt}` : "index.html";
+  });
+}
+
+function previewBrandFromNik(nikVal) {
+  const v = (nikVal || "").trim().toUpperCase();
+  if (v.startsWith("FRZ")) applyPortalBrand("PT. Fortune Reef Zona");
+  else if (v.startsWith("MB")) applyPortalBrand("Mitra Belanja");
+  else if (v.startsWith("KBI")) applyPortalBrand("PT. Kola Borasi Indonesia");
 }
 
 // --- AUTHENTICATION ---
@@ -241,6 +284,13 @@ function populateSlipYears() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const params = new URLSearchParams(window.location.search);
+  const ptParam = (params.get("pt") || "").trim().toLowerCase();
+  const savedBrand = (() => { try { return localStorage.getItem("koboi_active_brand"); } catch { return null; } })();
+  if (ptParam) {
+    try { localStorage.setItem("koboi_active_brand", ptParam); } catch (_) {}
+  }
+  applyPortalBrand(ptParam || savedBrand || "kbi");
   populateSlipYears();
   tryResumeSession();
 });
@@ -248,6 +298,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // --- PORTAL INITIALIZATION ---
 function renderProfileHeader() {
   if (!CURRENT_USER) return;
+  applyPortalBrand(CURRENT_USER.perusahaan);
   document.getElementById("welcomeMsg").innerText = `Selamat Datang, ${CURRENT_USER.nama}`;
   document.getElementById("userDept").innerText = `Departemen: ${CURRENT_USER.dept || "-"} | ID: ${CURRENT_USER.nik || "-"}`;
   document.getElementById("statLeave").innerText = CURRENT_USER.sisa_cuti || 0;
@@ -876,9 +927,12 @@ function createSlipHtml(k, d, period) {
   return `
     <div style="font-family: 'Outfit', sans-serif; color: #1e293b; background: white; padding: 40px; border: 1px solid #e2e8f0; width: 100%; max-width: 800px; margin: 0 auto; box-sizing: border-box;">
       <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #1e293b; padding-bottom: 20px;">
-        <div>
-          <h1 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 4px;">${escapeHtml(branding.name)}</h1>
-          <p style="font-size: 0.75rem; color: #64748b;">${escapeHtml(branding.subtitle)}</p>
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <img src="${escapeHtml(branding.logo)}" alt="Logo" style="width: 48px; height: 48px; border-radius: 10px; object-fit: contain; border: 1px solid #e2e8f0; background: #fff;">
+          <div>
+            <h1 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 4px;">${escapeHtml(branding.name)}</h1>
+            <p style="font-size: 0.75rem; color: #64748b;">${escapeHtml(branding.subtitle)}</p>
+          </div>
         </div>
         <div style="text-align: right;">
           <h2 style="font-size: 1.4rem; font-weight: 800; color: #4f46e5; margin-bottom: 4px;">SLIP GAJI</h2>
