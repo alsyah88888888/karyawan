@@ -3,11 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KOBOI - Admin Premium Dashboard</title>
+    <title>KOBOI - Admin Holding Dashboard</title>
+    <!-- Open Graph / WhatsApp Link Preview -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://karyawan-rosy.vercel.app/admin">
+    <meta property="og:title" content="KOBOI Holding - Super Admin Dashboard">
+    <meta property="og:description" content="Dashboard Admin Holding HRIS & Payroll (Semua Perusahaan)">
+    <meta property="og:image" content="https://karyawan-rosy.vercel.app/logokoboi-icon.png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
     <!-- Google Fonts: Outfit for Modern Look -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
     <!-- Main Admin Styles -->
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="admin.css?v=20261215_RBAC1">
     <!-- Lucide Icons for Clarity -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Chart.js for Visual Statistics -->
@@ -21,7 +29,40 @@
 </head>
 <body>
 
-    <div class="app-container">
+    <!-- ADMIN LOGIN OVERLAY (DITAMPILKAN SEBELUM AUTENTIKASI TERVERIFIKASI) -->
+    <div id="adminLoginOverlay" class="admin-login-overlay">
+        <div class="admin-login-card">
+            <div class="admin-login-header">
+                <div class="admin-login-logo-wrap">
+                    <img id="adminLoginLogo" src="logokoboi-icon.png" alt="Logo Admin">
+                </div>
+                <div id="adminLoginScopeBadge" class="admin-login-scope-badge">HOLDING SUPER ADMIN</div>
+                <h2 id="adminLoginTitle">Admin Dashboard Login</h2>
+                <p id="adminLoginSubtitle">Masuk dengan akun Super Admin Holding atau Admin Perusahaan.</p>
+            </div>
+            <form class="admin-login-form" onsubmit="event.preventDefault(); submitAdminPageLogin();">
+                <div class="login-field">
+                    <label for="adminLoginUsername">Username Admin</label>
+                    <input type="text" id="adminLoginUsername" placeholder="superadmin" autocomplete="username" required>
+                </div>
+                <div class="login-field">
+                    <label for="adminLoginPassword">Password</label>
+                    <input type="password" id="adminLoginPassword" placeholder="Masukkan password..." autocomplete="current-password" required>
+                </div>
+                <button type="submit" id="btnAdminLoginSubmit" class="admin-login-submit">Masuk ke Dashboard</button>
+            </form>
+            <div id="adminLoginError" class="admin-login-error"></div>
+            <div id="adminLoginRedirectBox" class="admin-login-redirect-box">
+                <a id="adminLoginRedirectBtn" class="admin-login-redirect-btn" href="/admin">Buka Dashboard Anda →</a>
+            </div>
+            <div class="admin-login-footer">
+                <a id="adminBackToTerminal" href="/kbi">← Kembali ke Absensi</a>
+                <a href="/admin" id="adminSwitchHoldingLink">Portal Holding</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container" id="adminAppContainer" style="display: none;">
         <!-- SIDEBAR -->
         <aside class="sidebar" id="mainSidebar">
             <div class="brand">
@@ -80,6 +121,10 @@
             </ul>
 
             <div class="sidebar-footer">
+                <div class="sidebar-admin-card" id="sidebarAdminCard">
+                    <div class="sidebar-admin-name" id="sidebarAdminName">Admin</div>
+                    <span class="sidebar-admin-role" id="sidebarAdminRole">ADMIN</span>
+                </div>
                 <a href="#" class="nav-link" onclick="downloadUserManualWord()">
                     <i data-lucide="book-open"></i>
                     <span>Unduh Panduan (Word)</span>
@@ -1336,9 +1381,10 @@
     </div>
 
     <!-- Scripts -->
+    <script>window.__ADMIN_PAGE_SCOPE__ = "ALL";</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="admin.js"></script>
+    <script src="admin.js?v=20261215_RBAC1"></script>
     <script>
         // Initialize Lucide Icons
         lucide.createIcons();

@@ -35,6 +35,7 @@ apk-releases/
 
 # Supabase CLI temp metadata & sensitive employee PII / scratch mutation scripts
 supabase/.temp/
+supabase/migrations/0018_seed_company_admin_roles.sql
 scripts/scratch/
 scripts/debug_abdurrokhman.js
 docs/reports/karyawan_data.json

@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KOBOI - Admin PT. Kola Borasi Indonesia</title>
+    <!-- Open Graph / WhatsApp Link Preview -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://karyawan-rosy.vercel.app/admin-kbi">
+    <meta property="og:title" content="KOBOI - Admin PT. Kola Borasi Indonesia">
+    <meta property="og:description" content="Dashboard Admin HRIS & Payroll PT. Kola Borasi Indonesia">
+    <meta property="og:image" content="https://karyawan-rosy.vercel.app/logokoboi-icon.png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
+    <!-- Google Fonts: Outfit for Modern Look -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Main Admin Styles -->
+    <link rel="stylesheet" href="admin.css?v=20261215_RBAC1">
+    <!-- Lucide Icons for Clarity -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Visual Statistics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- html2pdf for Premium PDF Reports -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- html2canvas for JPG Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Favicon Fix -->
+    <link rel="icon" href="logokoboi.png" type="image/png">
+</head>
+<body>
+
+    <!-- ADMIN LOGIN OVERLAY (DITAMPILKAN SEBELUM AUTENTIKASI TERVERIFIKASI) -->
+    <div id="adminLoginOverlay" class="admin-login-overlay">
+        <div class="admin-login-card">
+            <div class="admin-login-header">
+                <div class="admin-login-logo-wrap">
+                    <img id="adminLoginLogo" src="logokoboi-icon.png" alt="Logo Admin">
+                </div>
+                <div id="adminLoginScopeBadge" class="admin-login-scope-badge">PT. KOLA BORASI INDONESIA</div>
+                <h2 id="adminLoginTitle">Admin PT. Kola Borasi Indonesia</h2>
+                <p id="adminLoginSubtitle">Khusus akun kbiadmin atau superadmin.</p>
+            </div>
+            <form class="admin-login-form" onsubmit="event.preventDefault(); submitAdminPageLogin();">
+                <div class="login-field">
+                    <label for="adminLoginUsername">Username Admin</label>
+                    <input type="text" id="adminLoginUsername" placeholder="kbiadmin" autocomplete="username" required>
+                </div>
+                <div class="login-field">
+                    <label for="adminLoginPassword">Password</label>
+                    <input type="password" id="adminLoginPassword" placeholder="Masukkan password..." autocomplete="current-password" required>
+                </div>
+                <button type="submit" id="btnAdminLoginSubmit" class="admin-login-submit">Masuk ke Dashboard</button>
+            </form>
+            <div id="adminLoginError" class="admin-login-error"></div>
+            <div id="adminLoginRedirectBox" class="admin-login-redirect-box">
+                <a id="adminLoginRedirectBtn" class="admin-login-redirect-btn" href="/admin">Buka Dashboard Anda →</a>
+            </div>
+            <div class="admin-login-footer">
+                <a id="adminBackToTerminal" href="/kbi">← Kembali ke Absensi</a>
+                <a href="/admin" id="adminSwitchHoldingLink">Portal Holding</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container" id="adminAppContainer" style="display: none;">
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="mainSidebar">
+            <div class="brand">
+                <img src="logokoboi.png" alt="Logo">
+                <div>
+                    <h1 style="line-height: 1; margin: 0;">KOBOI</h1>
+                    <span id="sidebarCompanyBadge" style="font-size: 0.65rem; color: #818cf8; font-weight: 700; text-transform: uppercase;">PT. Kola Borasi Indonesia</span>
+                </div>
+            </div>
+            
+            <ul class="nav-menu">
+                <li class="nav-item">
+                    <a href="#" class="nav-link active" id="linkTabDashboard" onclick="switchTab('tabDashboard')">
+                        <i data-lucide="layout-dashboard"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="linkTabLog" onclick="switchTab('tabLog')">
+                        <i data-lucide="activity"></i>
+                        <span>Log Absensi</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="linkTabKaryawan" onclick="switchTab('tabKaryawan')">
+                        <i data-lucide="users"></i> <span>Karyawan</span>
+                    </a>
+                    <a href="#" class="nav-link" id="linkTabLeave" onclick="switchTab('tabLeave')">
+                        <i data-lucide="calendar-plus"></i> <span>Manajemen Cuti</span>
+                    </a>
+                    <a href="#" class="nav-link" id="linkTabPerformance" onclick="switchTab('tabPerformance')">
+                        <i data-lucide="trending-up"></i> <span>Performa (KPI)</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="linkTabCalendar" onclick="switchTab('tabCalendar')">
+                        <i data-lucide="calendar"></i> <span>Kalender & Libur</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="#" class="nav-link" id="linkTabCEO" onclick="switchTab('tabCEO')">
+                        <i data-lucide="shield-check"></i>
+                        <span>CEO Access</span>
+                    </a>
+                </li>
+                <li class="nav-item" id="navSuperAdminOnly" style="display: none;">
+                    <a href="#" class="nav-link" id="linkTabAccounts" onclick="switchTab('tabAccounts')">
+                        <i data-lucide="key-round"></i>
+                        <span>Manajemen Admin</span>
+                    </a>
+                    <a href="#" class="nav-link" id="linkTabAudit" onclick="switchTab('tabAudit')">
+                        <i data-lucide="scroll-text"></i>
+                        <span>Audit Log</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-admin-card" id="sidebarAdminCard">
+                    <div class="sidebar-admin-name" id="sidebarAdminName">Admin</div>
+                    <span class="sidebar-admin-role" id="sidebarAdminRole">ADMIN</span>
+                </div>
+                <a href="#" class="nav-link" onclick="downloadUserManualWord()">
+                    <i data-lucide="book-open"></i>
+                    <span>Unduh Panduan (Word)</span>
+                </a>
+                <a href="#" class="nav-link" onclick="logoutAdmin()">
+                    <i data-lucide="log-out"></i>
+                    <span>Logout</span>
+                </a>
+            </div>
+        </aside>
+        
+        <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+        
+        <!-- MAIN CONTENT -->
+        <main class="main-content">
+            
+            <!-- HEADER -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button class="sidebar-toggle" onclick="toggleSidebar()">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <div class="header-title">
+                        <h2 id="pageTitle">Manajemen Karyawan</h2>
+                        <p id="pageSubtitle">Pantau kehadiran dan kalkulasi payroll otomatis.</p>
+                    </div>
+                </div>
+
+                <!-- TOP HEADER RIGHT: COMPANY SELECTOR & LIVE CLOCK (GROUPED) -->
+                <div class="top-header-right">
+                    <!-- COMPANY SELECTOR / DEDICATED ENTITY BADGE -->
+                    <div id="companySelectorContainer" class="company-selector-card" title="Pilih Badan Usaha / Perusahaan untuk memfilter data">
+                        <div class="company-icon-box">
+                            <i data-lucide="building-2"></i>
+                        </div>
+                        <div class="company-info-box">
+                            <div class="company-badge-label">
+                                <span>Badan Usaha / Perusahaan</span>
+                                <span id="companyActiveIndicator" class="company-status-badge badge-holding">HOLDING</span>
+                            </div>
+                            <div class="company-select-wrapper">
+                                <select id="selectActiveCompany" onchange="onCompanyChange(this.value)">
+                                    <option value="ALL">🌐 Semua Perusahaan (Holding)</option>
+                                    <option value="PT. Kola Borasi Indonesia">🏢 PT. Kola Borasi Indonesia</option>
+                                    <option value="PT. Fortune Reef Zona">🏢 PT. Fortune Reef Zona</option>
+                                    <option value="Mitra Belanja">🏪 Mitra Belanja</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="company-dropdown-icon"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- LIVE CLOCK -->
+                    <div class="header-clock">
+                        <div id="liveClockTime">00:00:00</div>
+                        <div id="liveClockDate">Kamis, 16 Mei 2026</div>
+                    </div>
+                </div>
+            </header>
+            
+            <!-- FOOTER ACTIONS -->
+
+
+
+            <!-- TAB: DASHBOARD -->
+            <section id="tabDashboard">
+                <!-- AI INSIGHTS BUTTON -->
+                <div style="margin-bottom: 25px; display: flex; justify-content: flex-end;">
+                    <button class="btn btn-primary" style="background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); border: none; box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);" onclick="generateAIWeeklyReport()">
+                        <i data-lucide="sparkles"></i>
+                        <span>Generate AI Weekly Salary Report</span>
+                    </button>
+                </div>
+
+                <!-- STATS CARDS -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #eef2ff; color: #4f46e5;">
+                            <i data-lucide="user-check"></i>
+                        </div>
+                        <div>
+                            <div class="stat-val" id="statManpower">0</div>
+                            <div class="stat-label">Total Manpower</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #ecfdf5; color: #10b981;">
+                            <i data-lucide="calendar-days"></i>
+                        </div>
+                        <div>
+                            <div class="stat-val" id="statHadir">0</div>
+                            <div class="stat-label">Hadir Hari Ini</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #fef2f2; color: #dc2626;">
+                            <i data-lucide="user-x"></i>
+                        </div>
+                        <div>
+                            <div class="stat-val" id="statTidakMasuk">0</div>
+                            <div class="stat-label">Tidak Masuk Hari Ini</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #fff7ed; color: #f59e0b;">
+                            <i data-lucide="clock"></i>
+                        </div>
+                        <div>
+                            <div class="stat-val" id="statTerlambat">0</div>
+                            <div class="stat-label">Total Terlambat</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: #eef2ff; color: #6366f1;">
+                            <i data-lucide="percent"></i>
+                        </div>
+                        <div>
+                            <div class="stat-val" id="statAvgAttendance">0%</div>
+                            <div class="stat-label">Rata-rata Kehadiran</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VISUAL STATS (CHARTS) -->
+                <div class="stats-visuals" id="statsVisuals">
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3>Analisis Kedisiplinan</h3>
+                            <p>Rasio Tepat Waktu vs Terlambat</p>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="punctualityChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3>Tren Kehadiran (7 Hari Terakhir)</h3>
+                            <p>Persentase kehadiran harian</p>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="attendanceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI KARYAWAN SECTION -->
+                <div class="data-section">
+                    <div class="section-header">
+                        <div>
+                            <h3>Performa & KPI Karyawan</h3>
+                            <p style="font-size: 0.8rem; color: var(--text-muted);">Ringkasan produktivitas individu.</p>
+                        </div>
+                        <div class="filter-bar">
+                            <i data-lucide="calendar" style="width: 16px; color: var(--text-muted);"></i>
+                            <input type="date" id="kpiFilterTglMulai" class="input-date" onchange="renderKPITable()">
+                            <span style="font-weight: 700; color: var(--text-muted);">-</span>
+                            <input type="date" id="kpiFilterTglSelesai" class="input-date" onchange="renderKPITable()">
+                            <button class="btn btn-outline btn-small" onclick="setPeriodeKPI('ini')">Bulan Ini</button>
+                            <button class="btn btn-primary btn-small" style="background: #4f46e5;" onclick="exportKPIReport()">
+                                <i data-lucide="file-text" style="width: 14px;"></i> <span>Download Report</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Karyawan</th>
+                                    <th>Dept</th>
+                                    <th>Kehadiran (%)</th>
+                                    <th>Keterlambatan</th>
+                                    <th>Total Lembur</th>
+                                    <th>Status Performa</th>
+                                </tr>
+                            </thead>
+                            <tbody id="kpiTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: LOG ABSENSI -->
+            <section id="tabLog" style="display: none;">
+                <!-- PUSAT TARIKAN LAPORAN EXCEL MULTI-BULAN (JANUARI - SETERUSNYA) -->
+                <div class="tarikan-excel-box" style="background: white; border: 1.5px solid #bbf7d0; border-radius: 16px; padding: 14px 20px; margin-bottom: 20px; box-shadow: 0 4px 14px -3px rgba(16, 185, 129, 0.1);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div style="width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(16, 185, 129, 0.25); flex-shrink: 0;">
+                                <i data-lucide="file-spreadsheet" style="width: 22px; height: 22px;"></i>
+                            </div>
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                    <h4 style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #064e3b;">Pusat Tarikan Laporan Excel (Multi-Bulan)</h4>
+                                    <span style="font-size: 0.65rem; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; padding: 2px 8px; border-radius: 20px; font-weight: 800;">Multi-Sheet</span>
+                                </div>
+                                <p style="margin: 2px 0 0 0; font-size: 0.78rem; color: #64748b; font-weight: 500;">
+                                    Rekapitulasi lengkap presensi, lembur, dan payroll format 4 sheet tanpa batasan data.
+                                </p>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <select id="quickSelectBulan" class="form-input" style="padding: 7px 12px; font-weight: 700; font-size: 0.8rem; color: #0f172a; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px;" onchange="onQuickBulanChange(this.value)">
+                                <option value="YTD" selected>🚀 Jan s/d Sekarang (2026)</option>
+                                <option value="FULL_YEAR">📅 Sepanjang Tahun (01 Jan - 31 Des)</option>
+                                <option value="INI">🗓️ Bulan Ini (Bulan Berjalan)</option>
+                                <option value="LALU">🗓️ Bulan Lalu</option>
+                                <option disabled>──────────</option>
+                                <option value="1">Bulan 01 - Jan 2026</option>
+                                <option value="2">Bulan 02 - Feb 2026</option>
+                                <option value="3">Bulan 03 - Mar 2026</option>
+                                <option value="4">Bulan 04 - Apr 2026</option>
+                                <option value="5">Bulan 05 - Mei 2026</option>
+                                <option value="6">Bulan 06 - Jun 2026</option>
+                                <option value="7">Bulan 07 - Jul 2026</option>
+                                <option value="8">Bulan 08 - Agu 2026</option>
+                                <option value="9">Bulan 09 - Sep 2026</option>
+                                <option value="10">Bulan 10 - Okt 2026</option>
+                                <option value="11">Bulan 11 - Nov 2026</option>
+                                <option value="12">Bulan 12 - Des 2026</option>
+                            </select>
+                            <input type="hidden" id="exportTglMulai">
+                            <input type="hidden" id="exportTglSelesai">
+                            <input type="hidden" id="exportSelectCompany" value="ALL">
+                            
+                            <button type="button" class="btn btn-small" onclick="jalankanTarikanExcel()" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; padding: 7px 14px; font-weight: 800; border-radius: 10px; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);">
+                                <i data-lucide="download" style="width: 14px; height: 14px;"></i>
+                                <span>Unduh Cepat</span>
+                            </button>
+                            <button type="button" class="btn btn-outline btn-small" onclick="cetakLaporanRekapitulasi()" style="font-weight: 700; border-color: #cbd5e1; color: #334155; padding: 7px 12px; border-radius: 10px;" title="Cetak Ringkasan & Ketidakhadiran (Print / PDF)">
+                                <i data-lucide="printer" style="width: 14px; height: 14px;"></i>
+                                <span>Cetak Laporan</span>
+                            </button>
+                            <button type="button" class="btn btn-outline btn-small" onclick="bukaModalTarikanExcel()" style="font-weight: 700; border-color: #cbd5e1; color: #334155; padding: 7px 14px; border-radius: 10px;">
+                                <i data-lucide="sliders" style="width: 14px; height: 14px;"></i>
+                                <span>Opsi Kustom</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-section">
+                    <div class="section-header">
+                        <div style="display: flex; flex-direction: column;">
+                            <h3 style="margin-bottom: 5px;">Catatan Absensi Terbaru</h3>
+                            <p style="font-size: 0.8rem; color: var(--text-muted);">Pantau log masuk & pulang seluruh karyawan.</p>
+                        </div>
+                        <div class="filter-bar" style="flex-wrap: wrap; gap: 10px;">
+                            <div style="display: flex; align-items: center; gap: 8px; background: white; padding: 5px 12px; border-radius: 12px; border: 1px solid var(--border);">
+                                <i data-lucide="calendar" style="width: 16px; color: var(--text-muted);"></i>
+                                <input type="date" id="logFilterTglMulai" class="input-date" style="border:none; padding:0;" onchange="syncData()">
+                                <span style="font-weight: 700; color: var(--text-muted);">-</span>
+                                <input type="date" id="logFilterTglSelesai" class="input-date" style="border:none; padding:0;" onchange="syncData()">
+                                <button class="btn btn-primary btn-small" onclick="syncData()" style="padding: 4px 8px; font-size: 0.72rem; margin-left: 4px;" title="Tarik data sesuai tanggal">
+                                    <i data-lucide="refresh-cw" style="width: 11px; height: 11px;"></i> Terapkan
+                                </button>
+                            </div>
+                            
+                            <div class="btn-group">
+                                <button class="btn btn-outline btn-small" onclick="setPeriodeLog('hari_ini')">Hari Ini</button>
+                                <button class="btn btn-outline btn-small" onclick="setPeriodeLog('ytd')">Jan s/d Sekarang</button>
+                                <button class="btn btn-outline btn-small" onclick="setPeriodeLog('ini')">Bulan Ini</button>
+                                <button class="btn btn-outline btn-small" onclick="setPeriodeLog('lalu')">Bulan Lalu</button>
+                                <button class="btn btn-outline btn-small" onclick="setPeriodeSemingguTerakhir(); syncData();">Seminggu</button>
+                            </div>
+
+                            <div style="display: flex; align-items: center; background: white; border-radius: 12px; padding: 4px 10px; border: 1px solid var(--border);">
+                                <label style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-right: 6px;">Status:</label>
+                                <select id="logFilterStatus" class="form-input" style="border:none; padding:4px 8px; font-size:0.8rem; font-weight:700;" onchange="renderLogTable()">
+                                    <option value="ALL">🔍 Semua Status</option>
+                                    <option value="TEPAT">✅ Tepat Waktu</option>
+                                    <option value="TELAT">⏰ Terlambat</option>
+                                    <option value="TIDAK_MASUK">❌ Tidak Masuk (Alpha / Belum Absen)</option>
+                                </select>
+                            </div>
+
+                            <div class="search-box" style="position: relative; display: flex; align-items: center; background: white; border-radius: 12px; padding: 0 12px; border: 1px solid var(--border); flex-grow: 1; max-width: 300px;">
+                                <i data-lucide="search" style="width: 16px; color: var(--text-muted);"></i>
+                                <input type="text" id="logSearchInput" placeholder="Cari nama karyawan..." style="background: none; border: none; padding: 8px 12px; outline: none; font-size: 0.85rem; width: 100%;" oninput="renderLogTable()">
+                            </div>
+
+                            <div style="display: flex; gap: 8px;">
+                                <button class="btn btn-primary btn-small" style="background:#10b981; border:none; font-weight:700;" onclick="jalankanTarikanExcel()">
+                                    <i data-lucide="file-spreadsheet" style="width:14px;"></i> <span>Tarik Excel</span>
+                                </button>
+                                <button class="btn btn-danger btn-small" onclick="deteksiLupaAbsen()">
+                                    <i data-lucide="alert-triangle" style="width:14px;"></i> <span>Deteksi</span>
+                                </button>
+                                <button class="btn btn-success btn-small" onclick="showManualLogModal()">
+                                    <i data-lucide="plus" style="width:14px;"></i> <span>Input</span>
+                                </button>
+                                <button class="btn btn-outline btn-small" style="border-color: #fee2e2; color: #ef4444;" onclick="hapusSemuaLog()">
+                                    <i data-lucide="trash-2" style="width:14px;"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- LOG SUMMARY CARDS -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; padding: 0 2rem 1.5rem 2rem;">
+                        <div style="background: white; padding: 15px; border-radius: 16px; border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; cursor: pointer;" onclick="filterLogByCard('ALL')" title="Klik untuk menampilkan semua log">
+                            <div style="background: #eef2ff; color: #4f46e5; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;"><i data-lucide="list"></i></div>
+                            <div>
+                                <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Total Log</div>
+                                <div id="logStatTotal" style="font-size: 1.25rem; font-weight: 800; color: var(--sidebar-bg);">0</div>
+                            </div>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 16px; border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; cursor: pointer;" onclick="filterLogByCard('TEPAT')" title="Klik untuk menampilkan yang Tepat Waktu">
+                            <div style="background: #f0fdf4; color: #16a34a; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;"><i data-lucide="check-circle"></i></div>
+                            <div>
+                                <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Tepat Waktu</div>
+                                <div id="logStatTepat" style="font-size: 1.25rem; font-weight: 800; color: #16a34a;">0</div>
+                            </div>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 16px; border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; cursor: pointer;" onclick="filterLogByCard('TELAT')" title="Klik untuk menampilkan yang Terlambat">
+                            <div style="background: #fff7ed; color: #f59e0b; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;"><i data-lucide="clock"></i></div>
+                            <div>
+                                <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Terlambat</div>
+                                <div id="logStatTelat" style="font-size: 1.25rem; font-weight: 800; color: #f59e0b;">0</div>
+                            </div>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 16px; border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; cursor: pointer;" onclick="filterLogByCard('TIDAK_MASUK')" title="Klik untuk menampilkan karyawan yang Tidak Masuk (Alpha / Belum Absen)">
+                            <div style="background: #fef2f2; color: #dc2626; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;"><i data-lucide="user-x"></i></div>
+                            <div>
+                                <div style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Tidak Masuk</div>
+                                <div id="logStatTidakMasuk" style="font-size: 1.25rem; font-weight: 800; color: #dc2626;">0</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Karyawan</th>
+                                    <th>Status Absen</th>
+                                    <th>Waktu</th>
+                                    <th>Keterangan & Ketepatan</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: KELOLA KARYAWAN -->
+            <section id="tabKaryawan" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header" style="flex-direction: column; align-items: stretch; gap: 14px; padding: 1.5rem 2rem; border-bottom: 1px solid var(--border);">
+                        <!-- BARIS 1: JUDUL & TOMBOL MASTER -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                            <div class="card-title-group">
+                                <h3>Manajemen Master Data & Payroll</h3>
+                                <p>Kelola data karyawan, distribusi slip gaji, dan laporan bulanan.</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <button class="btn btn-outline btn-small" onclick="exportMasterKaryawan()">
+                                    <i data-lucide="database" style="width:14px;"></i> <span>Master Data</span>
+                                </button>
+                                <button class="btn btn-primary btn-small" onclick="showModal()">
+                                    <i data-lucide="user-plus" style="width:14px;"></i> <span>Tambah Karyawan</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- BARIS 2: FILTER PERIODE PRESENSI & PAYROLL (INTERAKTIF & AUTO-SYNC) -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #f8fafc; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border);">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span style="font-size: 0.75rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; display: flex; align-items: center; gap: 4px;">
+                                    <i data-lucide="calendar-days" style="width: 14px; color: var(--primary);"></i> Periode:
+                                </span>
+                                <input type="date" id="filterTglMulai" class="input-date" onchange="syncData()">
+                                <span style="font-weight: 700; color: var(--text-muted); font-size: 0.8rem;">s/d</span>
+                                <input type="date" id="filterTglSelesai" class="input-date" onchange="syncData()">
+                                <div class="btn-group" style="margin-left: 4px;">
+                                    <button class="btn btn-outline btn-small" onclick="setPeriodeSemingguTerakhir(); syncData();">Seminggu</button>
+                                    <button class="btn btn-outline btn-small" onclick="setPeriodeIni()">Bulan Ini</button>
+                                </div>
+                                <button class="btn btn-primary btn-small" onclick="syncData()" style="padding: 6px 12px;" title="Tarik data sesuai tanggal">
+                                    <i data-lucide="refresh-cw" style="width:13px; height:13px; vertical-align:middle;"></i> Terapkan
+                                </button>
+                            </div>
+                            
+                            <!-- ACTIONS: EXPORT & NOTIFIKASI -->
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <button class="btn btn-success btn-small" onclick="exportData()" title="Download Laporan Excel Multi-Sheet">
+                                    <i data-lucide="file-spreadsheet" style="width:14px;"></i> <span>Excel (XLSX)</span>
+                                </button>
+                                <button class="btn btn-outline btn-small" style="border-color:#4f46e5; color:#4338ca; background:#eef2ff;" onclick="cetakLaporanRekapitulasi()" title="Cetak Rekapitulasi Presensi, Ketidakhadiran & Payroll (Print / PDF)">
+                                    <i data-lucide="printer" style="width:14px;"></i> <span>Cetak Laporan</span>
+                                </button>
+                                <button class="btn btn-outline btn-small" style="border-color:#f59e0b; color:#f59e0b;" onclick="cetakSemuaSlipJPG()" title="Cetak Semua Slip JPG">
+                                    <i data-lucide="image" style="width:14px;"></i> <span>Slip (JPG)</span>
+                                </button>
+                                <div style="display: inline-flex; border-left: 2px solid var(--border); padding-left: 8px; gap: 6px;">
+                                    <button class="btn btn-small" style="background:#0ea5e9; color:white; border:none;" onclick="notifikasiCEOPayroll('OFFICE')" title="Notifikasi Rekap Office ke Direksi">
+                                        <i data-lucide="building-2" style="width:13px;"></i> Office
+                                    </button>
+                                    <button class="btn btn-small" style="background:#10b981; color:white; border:none;" onclick="notifikasiCEOPayroll('OPERASIONAL')" title="Notifikasi Rekap Operasional ke Direksi">
+                                        <i data-lucide="truck" style="width:13px;"></i> Ops
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BARIS 3: DISTRIBUSI SLIP WA (AUTO-DISPATCH) -->
+                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: #f0fdf4; padding: 10px 16px; border-radius: 12px; border: 1px solid #bbf7d0;">
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1;">
+                                <span style="font-size: 0.75rem; font-weight: 800; color: #166534; text-transform: uppercase; display: flex; align-items: center; gap: 4px;">
+                                    <i data-lucide="send" style="width: 14px; color: #16a34a;"></i> Kirim Slip WhatsApp:
+                                </span>
+                                <div class="search-box" style="position: relative; display: flex; align-items: center; background: white; border-radius: 10px; padding: 0 10px; border: 1px solid #86efac; min-width: 260px; max-width: 340px;">
+                                    <i data-lucide="hash" style="width: 14px; color: var(--text-muted);"></i>
+                                    <input type="text" id="inputCariNomorSlip" placeholder="Nomor Karyawan (NIK) atau No. WA..." style="background: none; border: none; padding: 6px 8px; outline: none; font-size: 0.8rem; width: 100%;" onkeydown="if(event.key==='Enter') cariDanKirimSlip();">
+                                </div>
+                                <button class="btn btn-small" style="background:#16a34a; color:white; border:none; padding: 6px 12px;" onclick="cariDanKirimSlip()">
+                                    <i data-lucide="send" style="width:13px;"></i> Kirim Slip
+                                </button>
+                            </div>
+                            <div>
+                                <button class="btn btn-small" style="background:#0f766e; color:white; border:none; padding: 6px 14px; font-weight: 700;" onclick="kirimSemuaSlipOtomatis()">
+                                    <i data-lucide="send-horizontal" style="width:14px;"></i> Kirim Semua Karyawan (Batch)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama Karyawan</th>
+                                    <th>Jabatan & Kehadiran</th>
+                                    <th>Lembur</th>
+                                    <th>Gaji Pokok</th>
+                                    <th>Gaji Bersih (THP)</th>
+                                    <th>Live KPI</th>
+                                    <th>Opsi Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="karyawanTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: CEO ACCESS -->
+            <section id="tabCEO" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header" style="background: #0f172a; color: white; padding: 2rem;">
+                        <div>
+                            <h2 style="font-size: 1.5rem; font-weight: 800;">CEO Approval Panel</h2>
+                            <p style="color: #94a3b8; font-size: 0.9rem;">Otoritas persetujuan insentif mingguan per karyawan.</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 5px;">COMPANY CONFIDENTIAL</div>
+                            <div style="font-weight: 800; color: #4f46e5;">PT. KOLA BORASI INDONESIA</div>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama Karyawan</th>
+                                    <th>Insentif Master</th>
+                                    <th>Nominal Disetujui (Rp)</th>
+                                    <th>Status Otoritas</th>
+                                    <th>Aksi CEO</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ceoTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: MANAJEMEN ADMIN (super_admin only) -->
+            <section id="tabAccounts" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header">
+                        <div class="card-title-group">
+                            <h3>Manajemen Akun Admin</h3>
+                            <p>Hanya Super Admin yang bisa membuat/menonaktifkan akun admin lain.</p>
+                        </div>
+                        <button class="btn btn-primary btn-small" onclick="showCreateAdminModal()">
+                            <i data-lucide="user-plus"></i> Tambah Akun Admin
+                        </button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Nama</th>
+                                    <th>Role</th>
+                                    <th>Akses Perusahaan</th>
+                                    <th>Status</th>
+                                    <th>Login Terakhir</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminAccountsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="data-section" style="margin-top: 1.5rem;">
+                    <div class="section-header">
+                        <div class="card-title-group">
+                            <h3>Izin Modul untuk Role Admin</h3>
+                            <p>Matikan modul di sini untuk membatasi akses SEMUA akun ber-role "Admin" (bukan per akun). Super Admin selalu full access dan tidak terpengaruh. Berlaku sampai ke database - bukan cuma sembunyikan tab.</p>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Modul</th>
+                                    <th>Status</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="moduleSettingsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: AUDIT LOG (super_admin only) -->
+            <section id="tabAudit" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header">
+                        <div class="card-title-group">
+                            <h3>Audit Log</h3>
+                            <p>Jejak aksi semua admin (siapa, kapan, apa) - tidak bisa diedit/dihapus siapapun.</p>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Waktu</th>
+                                    <th>Aktor</th>
+                                    <th>Aksi</th>
+                                    <th>Detail</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditLogBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MODAL: TAMBAH AKUN ADMIN -->
+            <div id="modalCreateAdmin" class="modal">
+                <div class="modal-content" style="max-width: 450px;">
+                    <header class="modal-header">
+                        <h3>Tambah Akun Admin</h3>
+                        <button type="button" class="modal-close-btn" onclick="document.getElementById('modalCreateAdmin').style.display='none'" title="Tutup"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+                    </header>
+                    <div class="modal-body">
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label>Nama Lengkap</label>
+                            <input type="text" id="inpNewAdminNama" class="form-input">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label>Username</label>
+                            <input type="text" id="inpNewAdminUsername" class="form-input">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label>Password</label>
+                            <input type="password" id="inpNewAdminPassword" class="form-input">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label>Role</label>
+                            <select id="inpNewAdminRole" class="form-input">
+                                <option value="admin">Admin</option>
+                                <option value="super_admin">Super Admin</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label>Akses Perusahaan</label>
+                            <select id="inpNewAdminCompany" class="form-input">
+                                <option value="ALL">🌐 Semua Perusahaan (Holding)</option>
+                                <option value="PT. Kola Borasi Indonesia">🏢 PT. Kola Borasi Indonesia</option>
+                                <option value="PT. Fortune Reef Zona">🏢 PT. Fortune Reef Zona</option>
+                                <option value="Mitra Belanja">🏪 Mitra Belanja</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; gap: 12px; justify-content: flex-end;">
+                            <button class="btn btn-outline" onclick="document.getElementById('modalCreateAdmin').style.display='none'">Batal</button>
+                            <button class="btn btn-primary" onclick="createAdminAccount()">Simpan</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: MANAJEMEN CUTI -->
+            <section id="tabLeave" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header">
+                        <div>
+                            <h3>Inbox Pengajuan Cuti</h3>
+                            <p style="font-size:0.8rem; color:var(--text-muted);">Setujui atau tolak pengajuan cuti karyawan di sini.</p>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama Karyawan</th>
+                                    <th>Jenis</th>
+                                    <th>Periode</th>
+                                    <th>Alasan</th>
+                                    <th>Lampiran</th>
+                                    <th>Status</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminLeaveBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: PENILAIAN PERFORMA -->
+            <section id="tabPerformance" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header">
+                        <div class="card-title-group">
+                            <h3>KPI Otomatis</h3>
+                            <p>Skor dihitung otomatis dari kehadiran & kedisiplinan, digabung penilaian manual (kalau ada)</p>
+                        </div>
+                        <div class="action-group">
+                            <button class="btn btn-outline btn-small" id="btnKpiDaily" onclick="loadKpiRollup('daily')">Harian</button>
+                            <button class="btn btn-outline btn-small" id="btnKpiWeekly" onclick="loadKpiRollup('weekly')">Mingguan</button>
+                            <button class="btn btn-outline btn-small" id="btnKpiMonthly" onclick="loadKpiRollup('monthly')">Bulanan</button>
+                        </div>
+                    </div>
+                    <div id="kpiRollupSummary" style="padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px;"></div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama</th>
+                                    <th>Dept / Jabatan</th>
+                                    <th>Hadir</th>
+                                    <th>Telat</th>
+                                    <th>Skor Akhir</th>
+                                    <th>Grade</th>
+                                </tr>
+                            </thead>
+                            <tbody id="kpiRollupBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="data-section">
+                    <div class="section-header">
+                        <h3>Penilaian KPI & OKR (Manual)</h3>
+                        <button class="btn btn-primary btn-small" onclick="showReviewModal()">
+                            <i data-lucide="plus-circle"></i> Tambah Penilaian
+                        </button>
+                    </div>
+
+                    <!-- KARTU REFERENSI INDIKATOR (BARU) -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 25px; padding: 0 20px;">
+                        <div style="background: #f1f5f9; padding: 15px; border-radius: 12px; border-left: 4px solid #6366f1;">
+                            <h4 style="font-size: 0.8rem; color: #6366f1; margin-bottom: 8px;">ADMIN / OFFICE</h4>
+                            <p style="font-size: 0.75rem; color: #475569; line-height: 1.4;">• Ketepatan Laporan (SLA)<br>• Akurasi Input Data<br>• Kerapihan Arsip</p>
+                        </div>
+                        <div style="background: #f0fdf4; padding: 15px; border-radius: 12px; border-left: 4px solid #22c55e;">
+                            <h4 style="font-size: 0.8rem; color: #22c55e; margin-bottom: 8px;">OPERASIONAL (DRIVER)</h4>
+                            <p style="font-size: 0.75rem; color: #166534; line-height: 1.4;">• Ketepatan Waktu Kirim<br>• Safety & Eco-Driving<br>• Efisiensi BBM</p>
+                        </div>
+                        <div style="background: #fffbeb; padding: 15px; border-radius: 12px; border-left: 4px solid #f59e0b;">
+                            <h4 style="font-size: 0.8rem; color: #f59e0b; margin-bottom: 8px;">FINANCE</h4>
+                            <p style="font-size: 0.75rem; color: #92400e; line-height: 1.4;">• Ketelitian Rekonsiliasi<br>• Audit Compliance<br>• Manajemen Kas</p>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nama Karyawan</th>
+                                    <th>Periode</th>
+                                    <th>Attend.</th>
+                                    <th>KPI</th>
+                                    <th>OKR</th>
+                                    <th>Grade</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminPerformanceBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: KALENDER & HARI LIBUR -->
+            <section id="tabCalendar" style="display: none;">
+                <div class="data-section">
+                    <div class="section-header">
+                        <div class="card-title-group">
+                            <h3>Kalender Operasional</h3>
+                            <p>Manajemen hari kerja dan hari libur nasional</p>
+                        </div>
+                        <div class="action-group">
+                            <button class="btn btn-outline btn-small" onclick="changeCalendarMonth(-1)"><i data-lucide="chevron-left"></i></button>
+                            <h4 id="calendarMonthTitle" style="min-width: 150px; text-align: center; font-weight: 800; color: var(--sidebar-bg);">Mei 2026</h4>
+                            <button class="btn btn-outline btn-small" onclick="changeCalendarMonth(1)"><i data-lucide="chevron-right"></i></button>
+                        </div>
+                    </div>
+                    
+                    <div style="padding: 2rem; display: grid; grid-template-columns: 2fr 1fr; gap: 2rem;">
+                        <!-- Grid Kalender -->
+                        <div class="calendar-container">
+                            <div class="calendar-weekdays">
+                                <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+                            </div>
+                            <div id="calendarGrid" class="calendar-grid"></div>
+                        </div>
+
+                        <!-- Daftar Hari Libur -->
+                        <div class="holidays-list-container">
+                            <h4 style="margin-bottom: 1rem; color: var(--sidebar-bg); border-bottom: 2px solid var(--border); padding-bottom: 10px;">Hari Libur / Event</h4>
+                            <div id="holidaysList" style="display: flex; flex-direction: column; gap: 10px;">
+                                <!-- Item Libur -->
+                            </div>
+                            <button class="btn btn-primary" style="width: 100%; margin-top: 20px; font-size: 0.75rem;" onclick="showAddHolidayModal()">
+                                <i data-lucide="plus-circle"></i> Tambah Libur Kustom
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL PENILAIAN PERFORMA -->
+    <div id="modalReview" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Input Penilaian Performa</h3>
+                <button onclick="closeReviewModal()" style="background:none; border:none; cursor:pointer;"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Pilih Karyawan</label>
+                        <select id="revKaryawan" class="form-input"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Periode (Bulan/Tahun)</label>
+                        <input type="text" id="revPeriod" class="form-input" placeholder="April 2026">
+                    </div>
+                </div>
+                <div class="form-grid" style="margin-top:15px;">
+                    <div class="form-group">
+                        <label>Score OKR (0-100)</label>
+                        <input type="number" id="revOkr" class="form-input" value="0">
+                    </div>
+                </div>
+
+                <!-- WADAH DINAMIS UNTUK KPI (NEW) -->
+                <div id="revKpiContainer" style="margin-top:20px; padding:15px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0; display:none;">
+                </div>
+                <div class="form-group" style="margin-top:15px;">
+                    <label>Catatan / Feedback</label>
+                    <textarea id="revNotes" class="form-input" rows="3"></textarea>
+                </div>
+                <div style="margin-top:20px; display:flex; gap:10px;">
+                    <button class="btn btn-primary" onclick="saveReview()" style="flex:1;">SIMPAN PENILAIAN</button>
+                    <button class="btn btn-outline" onclick="closeReviewModal()" style="flex:1;">BATAL</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL MASTER KARYAWAN -->
+    <div id="modalKaryawan" class="modal">
+        <div class="modal-content">
+            <header class="modal-header">
+                <h3 id="modalTitle" style="font-weight: 800;">Manajemen Master Data</h3>
+                <button type="button" class="modal-close-btn" onclick="hideModal()" title="Tutup"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+            </header>
+            <div class="modal-body">
+                <input type="hidden" id="editKaryawanId">
+                
+                <div class="form-section">
+                    <h4><i data-lucide="user"></i> Informasi Pribadi</h4>
+                    <div class="form-grid">
+                        <div class="form-group" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 16px;">
+                            <img id="previewFotoKaryawan" src="https://ui-avatars.com/api/?name=?&background=e2e8f0&color=94a3b8" style="width: 72px; height: 72px; border-radius: 12px; object-fit: cover; border: 2px solid var(--border, #e2e8f0); flex-shrink: 0;">
+                            <div>
+                                <label>Foto Karyawan</label>
+                                <input type="file" id="inpFoto" class="form-input" accept="image/*" onchange="previewFotoKaryawanInput(event)">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Nama Lengkap</label>
+                            <input type="text" id="inpNama" class="form-input" placeholder="Nama sesuai KTP">
+                        </div>
+                        <div class="form-group">
+                            <label>NIK KTP</label>
+                            <input type="text" id="inpNikKtp" class="form-input" placeholder="16 Digit NIK">
+                        </div>
+                        <div class="form-group">
+                            <label>Nomor WhatsApp</label>
+                            <input type="text" id="inpWa" class="form-input" placeholder="08xxxxxxxx">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h4><i data-lucide="briefcase"></i> Penugasan & Absensi</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Perusahaan / Entitas</label>
+                            <select id="inpPerusahaan" class="form-input">
+                                <option value="PT. Kola Borasi Indonesia">PT. Kola Borasi Indonesia</option>
+                                <option value="PT. Fortune Reef Zona">PT. Fortune Reef Zona</option>
+                                <option value="Mitra Belanja">Mitra Belanja</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Departemen</label>
+                            <select id="inpDept" class="form-input">
+                                <option value="OFFICE">OFFICE</option>
+                                <option value="OPERASIONAL">OPERASIONAL</option>
+                                <option value="GUDANG">GUDANG</option>
+                                <option value="FINANCE">FINANCE</option>
+                                <option value="PURCHASE">PURCHASE</option>
+                                <option value="SALES">SALES</option>
+                                <option value="HELPER">HELPER</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Jabatan</label>
+                            <input type="text" id="inpJabatan" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Sisa Cuti</label>
+                            <input type="number" id="inpCuti" class="form-input" value="12">
+                        </div>
+                        <div class="form-group">
+                            <label>NIK (ID Internal)</label>
+                            <input type="text" id="inpNikKbi" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>PIN Absensi</label>
+                            <input type="text" id="inpPin" class="form-input" placeholder="4-6 Digit">
+                        </div>
+                        <div class="form-group">
+                            <label>Lembur Aktif</label>
+                            <select id="inpIsLembur" class="form-input">
+                                <option value="true">YES</option>
+                                <option value="false">NO</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h4><i data-lucide="wallet"></i> Payroll & Kompensasi</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Gaji Pokok (Rp)</label>
+                            <input type="number" id="inpGaji" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Tarif Harian (Rp)</label>
+                            <input type="number" id="inpHkeRate" class="form-input" value="50000">
+                        </div>
+                        <div class="form-group">
+                            <label>Incentive (Rp)</label>
+                            <input type="number" id="inpIncentive" class="form-input" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Incentive Luar Kota (Rp)</label>
+                            <input type="number" id="inpIncentiveLuar" class="form-input" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Tarif Lembur / Jam (Rp)</label>
+                            <input type="number" id="inpTarifLembur" class="form-input" placeholder="Otomatis Sesuai Gaji (1/173)">
+                            <small style="font-size:0.7rem; color:var(--text-muted); display:block; margin-top:2px;">Kosongkan jika otomatis (Non-Admin: 1/173 × Gaji; Admin: Rp 10.000/jam)</small>
+                        </div>
+                        <div class="form-group">
+                            <label>Penyesuaian Lembur (Jam)</label>
+                            <input type="number" id="inpLemburAdj" class="form-input" step="0.1" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Bank & Rekening</label>
+                            <input type="text" id="inpRekening" class="form-input" placeholder="BCA - xxxxx">
+                        </div>
+                        <div class="form-group">
+                            <label>Status PTKP</label>
+                            <select id="inpPtkp" class="form-input">
+                                <option value="TK/0">TK/0</option>
+                                <option value="K/0">K/0</option>
+                                <option value="K/1">K/1</option>
+                                <option value="K/2">K/2</option>
+                                <option value="K/3">K/3</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>NPWP</label>
+                            <input type="text" id="inpNpwp" class="form-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Pinjaman/Kasbon (Rp)</label>
+                            <input type="number" id="inpPinjaman" class="form-input" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>PPh21 (Rp)</label>
+                            <input type="number" id="inpPph21" class="form-input" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 1rem;">
+                    <button class="btn btn-outline" onclick="hideModal()">Batal</button>
+                    <button class="btn btn-primary" id="btnSimpanKaryawan" onclick="simpanKaryawan()">Simpan Data</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT ABSEN -->
+    <div id="modalEditAbsen" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <header class="modal-header">
+                <h3>Edit Log Absensi</h3>
+                <button type="button" class="modal-close-btn" onclick="hideEditModal()" title="Tutup"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+            </header>
+            <div class="modal-body">
+                <input type="hidden" id="editLogId">
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>Nama Karyawan</label>
+                    <input type="text" id="editNama" class="form-input" disabled>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>Status</label>
+                    <select id="editStatus" class="form-input">
+                        <option value="MASUK">MASUK</option>
+                        <option value="PULANG">PULANG</option>
+                        <option value="DINAS LUAR">DINAS LUAR</option>
+                        <option value="PULANG DINAS">PULANG DINAS</option>
+                        <option value="TIDAK MASUK (ALPHA)">TIDAK MASUK (ALPHA)</option>
+                        <option value="IZIN">IZIN</option>
+                        <option value="SAKIT">SAKIT</option>
+                        <option value="CUTI">CUTI</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label>Waktu</label>
+                    <input type="datetime-local" id="editWaktu" class="form-input">
+                </div>
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label>Keterangan / Catatan</label>
+                    <input type="text" id="editKeterangan" class="form-input" placeholder="Alasan telat, dinas, atau keterangan khusus">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-outline" style="flex: 1;" onclick="hideEditModal()">Batal</button>
+                    <button class="btn btn-primary" style="flex: 1;" onclick="simpanPerubahanAbsen()">Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL AI REPORT -->
+    <div id="modalAIReport" class="modal">
+        <div class="modal-content" style="max-width: 800px; border: 2px solid #6366f1;">
+            <header class="modal-header" style="background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); color: white;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <i data-lucide="brain-circuit"></i>
+                    <h3 style="font-weight: 800;">AI Payroll Insights - KOBOI Enterprise</h3>
+                </div>
+                <button onclick="closeAIModal()" style="background:none; border:none; cursor:pointer; color: white;"><i data-lucide="x"></i></button>
+            </header>
+            <div class="modal-body" style="background: #f8fafc; padding: 2rem;">
+                <div id="aiReportContent" style="line-height: 1.6; color: #1e293b; font-family: 'Outfit', sans-serif;">
+                    <!-- AI Content will be injected here -->
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 300px;">
+                        <div class="spinner"></div>
+                        <p style="margin-top: 20px; font-weight: 600; color: #6366f1;">AI sedang menganalisis data gaji mingguan...</p>
+                    </div>
+                </div>
+                <div style="margin-top: 30px; display: flex; gap: 10px; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                    <button class="btn btn-outline" style="flex: 1;" onclick="closeAIModal()">Tutup</button>
+                    <button class="btn btn-primary" style="flex: 1; background: #4f46e5;" onclick="exportAIReportPDF()">Unduh Laporan (PDF)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+    <div id="loadingOverlay">
+        <div class="spinner"></div>
+        <p style="font-weight: 700;">Memproses Data...</p>
+    </div>
+
+    <!-- MODAL DETEKSI LUPA ABSEN -->
+    <div id="modalLupaAbsen" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>Deteksi Lupa Absen (Hari Kerja)</h3>
+                <button onclick="closeLupaAbsenModal()" style="background:none; border:none; cursor:pointer;"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">Menampilkan daftar karyawan yang tidak memiliki log MASUK atau PULANG pada periode terpilih (Senin-Sabtu).</p>
+                <div class="table-wrapper" style="max-height: 400px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Karyawan</th>
+                                <th>Tanggal</th>
+                                <th>Keterangan</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lupaAbsenBody"></tbody>
+                    </table>
+                </div>
+                <div style="margin-top:20px; display: flex; gap: 10px;">
+                    <button class="btn btn-primary" onclick="cetakLaporanLupaAbsenPDF()" style="flex: 2;">
+                        <i data-lucide="file-text"></i> CETAK LAPORAN (PDF)
+                    </button>
+                    <button class="btn btn-outline" onclick="closeLupaAbsenModal()" style="flex: 1;">TUTUP</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="modalManualLog" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3>Input Presensi Manual</h3>
+                <button onclick="closeManualLogModal()" style="background:none; border:none; cursor:pointer;"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">Gunakan fitur ini hanya jika karyawan lupa melakukan presensi di terminal.</p>
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>Pilih Karyawan</label>
+                    <select id="manLogNama" class="form-input"></select>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Tanggal</label>
+                        <input type="date" id="manLogTgl" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label>Jam</label>
+                        <input type="time" id="manLogJam" class="form-input">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 15px;">
+                    <label>Status Presensi</label>
+                    <select id="manLogStatus" class="form-input">
+                        <option value="MASUK">MASUK</option>
+                        <option value="PULANG">PULANG</option>
+                        <option value="DINAS LUAR">DINAS LUAR</option>
+                        <option value="PULANG DINAS">PULANG DINAS</option>
+                        <option value="TIDAK MASUK (ALPHA)">TIDAK MASUK (ALPHA)</option>
+                        <option value="IZIN">IZIN</option>
+                        <option value="SAKIT">SAKIT</option>
+                        <option value="CUTI">CUTI</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-top: 15px;">
+                    <label>Catatan / Keterangan (Opsional)</label>
+                    <input type="text" id="manLogKeterangan" class="form-input" placeholder="Alasan izin, sakit, cuti, atau catatan khusus">
+                </div>
+                <div style="margin-top:25px; display:flex; gap:10px;">
+                    <button class="btn btn-primary" onclick="saveManualLog()" style="flex:2;">SIMPAN DATA</button>
+                    <button class="btn btn-outline" onclick="closeManualLogModal()" style="flex:1;">BATAL</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TARIKAN EXCEL LENGKAP -->
+    <div id="modalExportExcel" class="modal">
+        <div class="modal-content" style="max-width: 660px; border-radius: 24px; overflow: hidden; box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.35); border: 1px solid var(--border);">
+            <!-- MODAL HEADER -->
+            <div class="modal-header" style="background: #f8fafc; border-bottom: 1px solid var(--border); padding: 1.5rem 1.75rem;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); flex-shrink: 0;">
+                        <i data-lucide="file-spreadsheet" style="width: 22px; height: 22px;"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; color: #0f172a; font-weight: 800; font-size: 1.2rem; letter-spacing: -0.3px;">Tarikan Laporan Excel Multi-Bulan</h3>
+                        <p style="margin: 3px 0 0 0; font-size: 0.8rem; color: #64748b; font-weight: 500;">Pilih rentang bulan Januari sampai sekarang untuk rekapitulasi data lengkap.</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="tutupModalTarikanExcel()" title="Tutup Modal">
+                    <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+                </button>
+            </div>
+
+            <!-- MODAL BODY -->
+            <div class="modal-body" style="padding: 1.75rem;">
+                <!-- PRESET PERIODE CEPAT -->
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px;">
+                        <i data-lucide="sparkles" style="width: 13px; color: #10b981;"></i> Pilihan Periode Populer
+                    </label>
+                    <div class="exp-preset-group">
+                        <button type="button" class="exp-preset-btn active" data-preset="applied" onclick="setModalExpPreset('applied', this)">
+                            <i data-lucide="check-circle-2" style="width: 14px;"></i> Sesuai Filter Tabel
+                        </button>
+                        <button type="button" class="exp-preset-btn" data-preset="ytd" onclick="setModalExpPreset('ytd', this)">
+                            <i data-lucide="calendar-range" style="width: 14px;"></i> Jan s/d Sekarang
+                        </button>
+                        <button type="button" class="exp-preset-btn" data-preset="full" onclick="setModalExpPreset('full', this)">
+                            <i data-lucide="calendar" style="width: 14px;"></i> Full 1 Tahun
+                        </button>
+                        <button type="button" class="exp-preset-btn" data-preset="ini" onclick="setModalExpPreset('ini', this)">
+                            <i data-lucide="calendar-check" style="width: 14px;"></i> Bulan Ini
+                        </button>
+                        <button type="button" class="exp-preset-btn" data-preset="lalu" onclick="setModalExpPreset('lalu', this)">
+                            <i data-lucide="history" style="width: 14px;"></i> Bulan Lalu
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TANGGAL MANUAL -->
+                <div class="form-grid" style="margin-bottom: 1.25rem;">
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                            <i data-lucide="calendar" style="width: 13px; color: #64748b;"></i> Dari Tanggal (Mulai)
+                        </label>
+                        <input type="date" id="modalExpTglMulai" class="form-input" style="padding: 0.65rem 0.85rem; font-size: 0.88rem;">
+                    </div>
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                            <i data-lucide="calendar" style="width: 13px; color: #64748b;"></i> Sampai Tanggal (Selesai)
+                        </label>
+                        <input type="date" id="modalExpTglSelesai" class="form-input" style="padding: 0.65rem 0.85rem; font-size: 0.88rem;">
+                    </div>
+                </div>
+
+                <!-- FILTER ENTITAS & KARYAWAN -->
+                <div class="form-grid" style="margin-bottom: 1.5rem;">
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                            <i data-lucide="building-2" style="width: 13px; color: #64748b;"></i> Perusahaan / Entitas
+                        </label>
+                        <select id="modalExpCompany" class="form-input" style="padding: 0.65rem 0.85rem; font-size: 0.88rem; font-weight: 600;" onchange="onModalExportCompanyChange(this.value)">
+                            <option value="ALL">🌐 Semua Perusahaan (Holding)</option>
+                            <option value="PT. Kola Borasi Indonesia">🏢 PT. Kola Borasi Indonesia</option>
+                            <option value="PT. Fortune Reef Zona">🏢 PT. Fortune Reef Zona</option>
+                            <option value="Mitra Belanja">🏪 Mitra Belanja</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label style="display: flex; align-items: center; gap: 4px; font-size: 0.75rem; font-weight: 700; color: #475569;">
+                            <i data-lucide="users" style="width: 13px; color: #64748b;"></i> Filter Karyawan
+                        </label>
+                        <select id="modalExpKaryawan" class="form-input" style="padding: 0.65rem 0.85rem; font-size: 0.88rem; font-weight: 600;">
+                            <option value="ALL">👥 Semua Karyawan</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- PILIHAN SHEET YANG DI-GENERATE (2x2 INTERACTIVE TILES) -->
+                <div style="margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-size: 0.72rem; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">
+                            <i data-lucide="layers" style="width: 13px; color: #10b981; display: inline-block; vertical-align: middle;"></i> Isi Lembar Kerja Excel (.xlsx)
+                        </span>
+                        <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">Pilih lembar yang diinginkan:</span>
+                    </div>
+                    <div class="excel-sheet-grid">
+                        <!-- TILE 1 -->
+                        <label class="excel-sheet-card selected" id="cardSheetSummary">
+                            <div class="excel-sheet-header">
+                                <span class="excel-sheet-badge" style="background: #dcfce7; color: #15803d;">Sheet 1</span>
+                                <input type="checkbox" id="chkSheetSummary" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetSummary', 'cardSheetSummary')">
+                            </div>
+                            <div class="excel-sheet-title">Rekap Payroll & THP</div>
+                            <div class="excel-sheet-desc">Hari hadir, lembur, uang HKE, insentif & Gaji Bersih (THP).</div>
+                        </label>
+
+                        <!-- TILE 2 -->
+                        <label class="excel-sheet-card selected" id="cardSheetLogs">
+                            <div class="excel-sheet-header">
+                                <span class="excel-sheet-badge" style="background: #e0f2fe; color: #0369a1;">Sheet 2</span>
+                                <input type="checkbox" id="chkSheetLogs" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetLogs', 'cardSheetLogs')">
+                            </div>
+                            <div class="excel-sheet-title">Detail Log Absensi</div>
+                            <div class="excel-sheet-desc">Waktu scan riil, status (Masuk/Pulang/Dinas), terlambat, GPS & catatan.</div>
+                        </label>
+
+                        <!-- TILE 3 -->
+                        <label class="excel-sheet-card selected" id="cardSheetMonthly">
+                            <div class="excel-sheet-header">
+                                <span class="excel-sheet-badge" style="background: #e0e7ff; color: #4338ca;">Sheet 3</span>
+                                <input type="checkbox" id="chkSheetMonthly" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetMonthly', 'cardSheetMonthly')">
+                            </div>
+                            <div class="excel-sheet-title">Breakdown Per-Bulan</div>
+                            <div class="excel-sheet-desc">Tren kehadiran & payroll Januari s/d bulan sekarang.</div>
+                        </label>
+
+                        <!-- TILE 4 -->
+                        <label class="excel-sheet-card selected" id="cardSheetTimesheet">
+                            <div class="excel-sheet-header">
+                                <span class="excel-sheet-badge" style="background: #fef3c7; color: #b45309;">Sheet 4</span>
+                                <input type="checkbox" id="chkSheetTimesheet" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetTimesheet', 'cardSheetTimesheet')">
+                            </div>
+                            <div class="excel-sheet-title">Matriks Timesheet</div>
+                            <div class="excel-sheet-desc">Matriks kehadiran harian karyawan tanggal 1 s/d 31.</div>
+                        </label>
+
+                        <!-- TILE 5: DETAIL KETIDAKHADIRAN -->
+                        <label class="excel-sheet-card selected" id="cardSheetAbsence" style="grid-column: 1 / -1;">
+                            <div class="excel-sheet-header">
+                                <span class="excel-sheet-badge" style="background: #fee2e2; color: #b91c1c;">Sheet 5 (Khusus)</span>
+                                <input type="checkbox" id="chkSheetAbsence" class="excel-sheet-checkbox" checked onchange="syncSheetCard('chkSheetAbsence', 'cardSheetAbsence')">
+                            </div>
+                            <div class="excel-sheet-title" style="color: #991b1b;">Detail Ketidakhadiran (Daftar Tidak Masuk)</div>
+                            <div class="excel-sheet-desc">Rincian per tanggal dan alasan untuk karyawan yang tidak hadir (Alpha, Izin, Sakit, Cuti).</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- PROGRESS NOTIFICATION CONTAINER -->
+                <div id="modalExpProgressBox" style="display: none; background: #ecfdf5; border: 1.5px solid #10b981; border-radius: 14px; padding: 14px 18px; margin-bottom: 1.25rem;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="spinner" style="width: 20px; height: 20px; border: 2.5px solid #a7f3d0; border-top-color: #059669; border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0;"></div>
+                        <div>
+                            <div id="modalExpProgressText" style="font-size: 0.85rem; font-weight: 800; color: #065f46;">Mengambil data dari server...</div>
+                            <div style="font-size: 0.72rem; color: #047857; margin-top: 1px;">Mohon tunggu, proses ekspor multi-bulan sedang berlangsung.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOMBOL ACTION FOOTER -->
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); flex-wrap: wrap;">
+                    <button type="button" class="btn btn-outline" onclick="tutupModalTarikanExcel()" style="padding: 10px 18px; font-weight: 700; border-color: #cbd5e1; color: #475569; border-radius: 12px;">
+                        Batal
+                    </button>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-outline" id="btnCetakDariModal" onclick="cetakLaporanDariModal()" style="border-color: #4f46e5; color: #4338ca; background: #eef2ff; padding: 10px 18px; font-weight: 800; border-radius: 12px; display: flex; align-items: center; gap: 8px;">
+                            <i data-lucide="printer" style="width: 16px; height: 16px;"></i>
+                            <span>Cetak / Print Laporan</span>
+                        </button>
+                        <button type="button" class="btn" id="btnEksekusiModalExp" onclick="jalankanTarikanExcelDariModal()" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; padding: 10px 22px; font-weight: 800; font-size: 0.9rem; border-radius: 12px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); display: flex; align-items: center; gap: 8px;">
+                            <i data-lucide="download" style="width: 16px; height: 16px;"></i>
+                            <span>Download File Excel (.xlsx)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script>window.__ADMIN_PAGE_SCOPE__ = "PT. Kola Borasi Indonesia";</script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="admin.js?v=20261215_RBAC1"></script>
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>

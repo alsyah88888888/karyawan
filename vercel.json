@@ -71,16 +71,38 @@
       "has": [{ "type": "query", "key": "pt", "value": "KBI" }],
       "destination": "/kbi",
       "statusCode": 302
+    },
+    {
+      "source": "/admin.html",
+      "has": [{ "type": "query", "key": "pt", "value": "kbi" }],
+      "destination": "/admin-kbi",
+      "statusCode": 302
+    },
+    {
+      "source": "/admin.html",
+      "has": [{ "type": "query", "key": "pt", "value": "frz" }],
+      "destination": "/admin-frz",
+      "statusCode": 302
+    },
+    {
+      "source": "/admin.html",
+      "has": [{ "type": "query", "key": "pt", "value": "mb" }],
+      "destination": "/admin-mb",
+      "statusCode": 302
     }
   ],
   "rewrites": [
     { "source": "/mb", "destination": "/mb.html" },
     { "source": "/frz", "destination": "/frz.html" },
-    { "source": "/kbi", "destination": "/index.html" }
+    { "source": "/kbi", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin-kbi", "destination": "/admin-kbi.html" },
+    { "source": "/admin-frz", "destination": "/admin-frz.html" },
+    { "source": "/admin-mb", "destination": "/admin-mb.html" }
   ],
   "headers": [
     {
-      "source": "/(mb|frz|kbi|index.html|mb.html|frz.html|employee.html)",
+      "source": "/(mb|frz|kbi|admin|admin-kbi|admin-frz|admin-mb|index.html|mb.html|frz.html|employee.html|admin.html|admin-kbi.html|admin-frz.html|admin-mb.html)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]

@@ -852,8 +852,18 @@ async function loginAdmin() {
     if (!res.ok || result.error) throw new Error(result.error || "Login gagal");
 
     localStorage.setItem("hris_token", result.token);
-    localStorage.setItem("hris_admin_user", JSON.stringify(result.user));
-    window.location.href = "admin.html";
+    localStorage.setItem("hris_admin_user", JSON.stringify({ ...result.user, username: username.trim() }));
+    const role = result.user?.role;
+    const access = (result.user?.company_access || "ALL").toLowerCase();
+    if (role === "super_admin" || access === "all") {
+      window.location.href = "/admin";
+    } else if (access.includes("fortune") || access.includes("frz")) {
+      window.location.href = "/admin-frz";
+    } else if (access.includes("mitra") || access === "mb") {
+      window.location.href = "/admin-mb";
+    } else {
+      window.location.href = "/admin-kbi";
+    }
   } catch (err) {
     showModernAlert(err.message, "error");
   }

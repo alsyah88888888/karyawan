@@ -18,7 +18,44 @@ const supabaseClient = supabase.createClient(SB_URL, SB_KEY, {
 // Sebelumnya admin.html bisa dibuka langsung tanpa password sama sekali.
 // Sekarang wajib ada token valid (dari login-admin) sebelum halaman dipakai.
 let ADMIN_USER = null;
-let ACTIVE_COMPANY = localStorage.getItem("hris_active_company") || "ALL";
+
+function getAdminPageScope() {
+  const path = (window.location.pathname || "/").toLowerCase().replace(/\/+$/, "");
+  if (path === "/admin-kbi" || path === "/admin-kbi.html") return "PT. Kola Borasi Indonesia";
+  if (path === "/admin-frz" || path === "/admin-frz.html") return "PT. Fortune Reef Zona";
+  if (path === "/admin-mb" || path === "/admin-mb.html") return "Mitra Belanja";
+
+  const params = new URLSearchParams(window.location.search);
+  const pt = (params.get("pt") || "").trim().toLowerCase();
+  if (pt === "kbi") return "PT. Kola Borasi Indonesia";
+  if (pt === "frz") return "PT. Fortune Reef Zona";
+  if (pt === "mb") return "Mitra Belanja";
+
+  if (typeof window !== "undefined" && window.__ADMIN_PAGE_SCOPE__) {
+    return window.__ADMIN_PAGE_SCOPE__;
+  }
+  return "ALL";
+}
+
+function getAdminRouteForCompany(compName) {
+  const norm = normalizeCompanyName(compName) || compName || "ALL";
+  if (norm === "PT. Kola Borasi Indonesia") return "/admin-kbi";
+  if (norm === "PT. Fortune Reef Zona") return "/admin-frz";
+  if (norm === "Mitra Belanja") return "/admin-mb";
+  return "/admin";
+}
+
+function getTerminalRouteForCompany(compName) {
+  const norm = normalizeCompanyName(compName) || compName || "ALL";
+  if (norm === "PT. Fortune Reef Zona") return "/frz";
+  if (norm === "Mitra Belanja") return "/mb";
+  return "/kbi";
+}
+
+const ADMIN_PAGE_SCOPE = getAdminPageScope();
+let ACTIVE_COMPANY = ADMIN_PAGE_SCOPE !== "ALL"
+  ? ADMIN_PAGE_SCOPE
+  : (localStorage.getItem("hris_active_company") || "ALL");
 
 function normalizeCompanyName(raw) {
   if (!raw || typeof raw !== "string") return "";
@@ -233,6 +270,184 @@ function onCompanyChange(comp) {
   }
 }
 
+function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
+  const overlay = document.getElementById("adminLoginOverlay");
+  const appEl = document.getElementById("adminAppContainer");
+  if (appEl) appEl.style.display = "none";
+  if (overlay) overlay.style.display = "flex";
+
+  const logoEl = document.getElementById("adminLoginLogo");
+  const badgeEl = document.getElementById("adminLoginScopeBadge");
+  const titleEl = document.getElementById("adminLoginTitle");
+  const subEl = document.getElementById("adminLoginSubtitle");
+  const userInp = document.getElementById("adminLoginUsername");
+  const submitBtn = document.getElementById("btnAdminLoginSubmit");
+  const backLink = document.getElementById("adminBackToTerminal");
+  const holdingLink = document.getElementById("adminSwitchHoldingLink");
+
+  let cfg = {
+    logo: "logokoboi-icon.png",
+    badge: "HOLDING SUPER ADMIN",
+    badgeBg: "#eef2ff",
+    badgeColor: "#4338ca",
+    btnBg: "linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)",
+    title: "Holding Admin Dashboard",
+    subtitle: "Masuk dengan akun Super Admin Holding (akses seluruh perusahaan).",
+    placeholder: "superadmin",
+    terminalHref: "/kbi",
+    showHoldingLink: false,
+  };
+
+  if (ADMIN_PAGE_SCOPE === "PT. Kola Borasi Indonesia") {
+    cfg = {
+      logo: "logokoboi-icon.png",
+      badge: "PT. KOLA BORASI INDONESIA",
+      badgeBg: "#eef2ff",
+      badgeColor: "#4338ca",
+      btnBg: "linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)",
+      title: "Admin PT. Kola Borasi Indonesia",
+      subtitle: "Khusus akun kbiadmin atau superadmin.",
+      placeholder: "kbiadmin",
+      terminalHref: "/kbi",
+      showHoldingLink: true,
+    };
+  } else if (ADMIN_PAGE_SCOPE === "PT. Fortune Reef Zona") {
+    cfg = {
+      logo: "logofrz-icon.png",
+      badge: "PT. FORTUNE REEF ZONA",
+      badgeBg: "#e0f2fe",
+      badgeColor: "#0369a1",
+      btnBg: "linear-gradient(135deg, #1e3a5f 0%, #0f294a 100%)",
+      title: "Admin PT. Fortune Reef Zona",
+      subtitle: "Khusus akun frzadmin atau superadmin.",
+      placeholder: "frzadmin",
+      terminalHref: "/frz",
+      showHoldingLink: true,
+    };
+  } else if (ADMIN_PAGE_SCOPE === "Mitra Belanja") {
+    cfg = {
+      logo: "logomitrabelanja-icon.png",
+      badge: "MITRA BELANJA",
+      badgeBg: "#dcfce7",
+      badgeColor: "#15803d",
+      btnBg: "linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%)",
+      title: "Admin Mitra Belanja",
+      subtitle: "Khusus akun mbadmin atau superadmin.",
+      placeholder: "mbadmin",
+      terminalHref: "/mb",
+      showHoldingLink: true,
+    };
+  }
+
+  if (logoEl) logoEl.src = cfg.logo;
+  if (badgeEl) {
+    badgeEl.innerText = cfg.badge;
+    badgeEl.style.background = cfg.badgeBg;
+    badgeEl.style.color = cfg.badgeColor;
+  }
+  if (titleEl) titleEl.innerText = cfg.title;
+  if (subEl) subEl.innerText = cfg.subtitle;
+  if (userInp) userInp.placeholder = cfg.placeholder;
+  if (submitBtn) submitBtn.style.background = cfg.btnBg;
+  if (backLink) backLink.href = cfg.terminalHref;
+  if (holdingLink) holdingLink.style.display = cfg.showHoldingLink ? "inline" : "none";
+
+  const errEl = document.getElementById("adminLoginError");
+  if (errEl) {
+    if (errorMsg) {
+      errEl.innerText = errorMsg;
+      errEl.style.display = "block";
+    } else {
+      errEl.innerText = "";
+      errEl.style.display = "none";
+    }
+  }
+
+  const redirBox = document.getElementById("adminLoginRedirectBox");
+  const redirBtn = document.getElementById("adminLoginRedirectBtn");
+  if (redirBox && redirBtn) {
+    if (redirectInfo && redirectInfo.href) {
+      redirBtn.href = redirectInfo.href;
+      redirBtn.innerText = redirectInfo.label || "Buka Dashboard Anda →";
+      redirBox.style.display = "block";
+    } else {
+      redirBox.style.display = "none";
+    }
+  }
+}
+
+async function submitAdminPageLogin() {
+  const userEl = document.getElementById("adminLoginUsername");
+  const passEl = document.getElementById("adminLoginPassword");
+  const btnEl = document.getElementById("btnAdminLoginSubmit");
+  const errEl = document.getElementById("adminLoginError");
+  const redirBox = document.getElementById("adminLoginRedirectBox");
+
+  const username = (userEl?.value || "").trim();
+  const password = passEl?.value || "";
+  if (!username || !password) return;
+
+  if (errEl) errEl.style.display = "none";
+  if (redirBox) redirBox.style.display = "none";
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerText = "Memverifikasi...";
+  }
+
+  try {
+    const res = await fetch(`${SB_URL}/functions/v1/login-admin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const result = await res.json();
+    if (!res.ok || !result.token || result.error) {
+      throw new Error(result.error || "Username atau password salah");
+    }
+
+    const userRole = result.user?.role || "admin";
+    const userAccess = userRole === "super_admin"
+      ? "ALL"
+      : (normalizeCompanyName(result.user?.company_access) || result.user?.company_access || "ALL");
+
+    // Jika admin perusahaan login di halaman PT LAIN -> tolak dan arahkan ke halaman PT miliknya
+    if (userRole !== "super_admin" && ADMIN_PAGE_SCOPE !== "ALL" && userAccess !== "ALL" && userAccess !== ADMIN_PAGE_SCOPE) {
+      renderAdminLoginOverlay(
+        `Akses ditolak! Akun "${username}" hanya memiliki akses untuk ${userAccess}, bukan ${ADMIN_PAGE_SCOPE}.`,
+        { href: getAdminRouteForCompany(userAccess), label: `Buka Halaman Admin ${userAccess} →` }
+      );
+      return;
+    }
+
+    localStorage.setItem("hris_token", result.token);
+    localStorage.setItem("hris_admin_user", JSON.stringify({ ...result.user, username }));
+
+    // Jika admin perusahaan login melalui /admin (Holding), arahkan ke halaman admin khusus PT-nya
+    if (userRole !== "super_admin" && ADMIN_PAGE_SCOPE === "ALL" && userAccess !== "ALL") {
+      localStorage.setItem("hris_active_company", userAccess);
+      window.location.href = getAdminRouteForCompany(userAccess);
+      return;
+    }
+
+    // Super admin atau admin di halaman PT yang tepat -> langsung masuk dashboard
+    if (ADMIN_PAGE_SCOPE !== "ALL") {
+      ACTIVE_COMPANY = ADMIN_PAGE_SCOPE;
+    } else if (userRole === "super_admin") {
+      ACTIVE_COMPANY = "ALL";
+      localStorage.setItem("hris_active_company", "ALL");
+    }
+
+    await bootAdminDashboard();
+  } catch (err) {
+    renderAdminLoginOverlay(err.message || "Gagal login admin.");
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerText = "Masuk ke Dashboard";
+    }
+  }
+}
+
 function checkAdminAuthOrRedirect() {
   const token = localStorage.getItem("hris_token");
   const claims = token ? decodeJwtPayload(token) : null;
@@ -242,32 +457,87 @@ function checkAdminAuthOrRedirect() {
   if (!token || expired || !isAdminRole) {
     localStorage.removeItem("hris_token");
     localStorage.removeItem("hris_admin_user");
-    window.location.href = "index.html";
+    renderAdminLoginOverlay();
     return false;
   }
 
   const storedAdmin = JSON.parse(localStorage.getItem("hris_admin_user") || "{}");
+  const rawAccess = claims.app_role === "super_admin"
+    ? "ALL"
+    : (normalizeCompanyName(claims.company_access || storedAdmin.company_access || "") || "ALL");
+
   ADMIN_USER = {
     ...storedAdmin,
+    nama: claims.nama || storedAdmin.nama || "Admin",
     role: claims.app_role,
-    company_access: claims.company_access || storedAdmin.company_access || "ALL"
+    company_access: rawAccess
   };
 
-  // Konfigurasi akses perusahaan berdasarkan hak akses akun
+  // Isolasi Halaman per Role & Perusahaan:
+  // - super_admin: boleh membuka SEMUA halaman (/admin, /admin-kbi, /admin-frz, /admin-mb)
+  // - admin perusahaan: hanya boleh membuka halaman perusahaannya sendiri
+  if (ADMIN_USER.role !== "super_admin" && ADMIN_USER.company_access !== "ALL") {
+    if (ADMIN_PAGE_SCOPE === "ALL") {
+      window.location.href = getAdminRouteForCompany(ADMIN_USER.company_access);
+      return false;
+    }
+    if (ADMIN_USER.company_access !== ADMIN_PAGE_SCOPE) {
+      renderAdminLoginOverlay(
+        `Anda sedang login sebagai ${ADMIN_USER.nama} (${ADMIN_USER.company_access}), tidak memiliki akses ke halaman admin ${ADMIN_PAGE_SCOPE}. Silakan masuk dengan akun yang sesuai atau kembali ke dashboard perusahaan Anda.`,
+        { href: getAdminRouteForCompany(ADMIN_USER.company_access), label: `Buka Dashboard ${ADMIN_USER.company_access} →` }
+      );
+      return false;
+    }
+  }
+
+  // Konfigurasi akses perusahaan berdasarkan hak akses akun & halaman
   const compSelect = document.getElementById("selectActiveCompany");
-  if (ADMIN_USER.company_access && ADMIN_USER.company_access !== "ALL") {
+  const compCard = document.getElementById("companySelectorContainer");
+  if (ADMIN_USER.role !== "super_admin" && ADMIN_USER.company_access !== "ALL") {
     ACTIVE_COMPANY = ADMIN_USER.company_access;
     if (compSelect) {
       compSelect.value = ACTIVE_COMPANY;
       compSelect.disabled = true;
       compSelect.title = `Akses akun Anda dibatasi khusus untuk ${ACTIVE_COMPANY}`;
     }
+    if (compCard) compCard.classList.add("is-locked");
   } else {
+    // Super Admin: di /admin-kbi|/admin-frz|/admin-mb langsung tampilkan PT tsb, tetap bisa switch ke semua PT
+    ACTIVE_COMPANY = ADMIN_PAGE_SCOPE !== "ALL"
+      ? ADMIN_PAGE_SCOPE
+      : (localStorage.getItem("hris_active_company") || "ALL");
     if (compSelect) {
       compSelect.disabled = false;
       compSelect.value = ACTIVE_COMPANY;
     }
+    if (compCard) compCard.classList.remove("is-locked");
   }
+
+  // Tampilkan identitas akun & role aktif di sidebar
+  const nameEl = document.getElementById("sidebarAdminName");
+  const roleEl = document.getElementById("sidebarAdminRole");
+  if (nameEl) nameEl.innerText = ADMIN_USER.nama || "Admin";
+  if (roleEl) {
+    if (ADMIN_USER.role === "super_admin") {
+      roleEl.innerText = "SUPER ADMIN • SEMUA PT";
+      roleEl.classList.add("role-super");
+    } else {
+      const shortRole = ADMIN_USER.company_access === "PT. Fortune Reef Zona"
+        ? "ADMIN FRZ"
+        : ADMIN_USER.company_access === "Mitra Belanja"
+          ? "ADMIN MITRA BELANJA"
+          : "ADMIN KBI";
+      roleEl.innerText = shortRole;
+      roleEl.classList.remove("role-super");
+    }
+  }
+
+  // Tampilkan dashboard & sembunyikan overlay login
+  const overlay = document.getElementById("adminLoginOverlay");
+  const appEl = document.getElementById("adminAppContainer");
+  if (overlay) overlay.style.display = "none";
+  if (appEl) appEl.style.display = "flex";
+
   updateCompanyUI();
 
   // Tab "Manajemen Admin" & "Audit Log" cuma untuk super_admin.
@@ -280,7 +550,8 @@ function checkAdminAuthOrRedirect() {
 function logoutAdmin() {
   localStorage.removeItem("hris_token");
   localStorage.removeItem("hris_admin_user");
-  window.location.href = "index.html";
+  localStorage.removeItem("hris_active_company");
+  window.location.reload();
 }
 
 // --- MANAJEMEN AKUN ADMIN (super_admin only - dijaga RLS + RPC di database) ---
@@ -4593,8 +4864,13 @@ function setPeriodeLog(mode = 'ini') {
   syncData();
 }
 
-window.onload = async () => {
+let adminDashboardBooted = false;
+
+async function bootAdminDashboard() {
   if (!checkAdminAuthOrRedirect()) return;
+  if (adminDashboardBooted) return;
+  adminDashboardBooted = true;
+
   await applyModuleVisibility();
   await fetchHolidays();
 
@@ -4613,8 +4889,14 @@ window.onload = async () => {
     }
   }
 
+  if (typeof lucide !== "undefined") lucide.createIcons();
+
   // Mulai Realtime hanya setelah autentikasi admin terverifikasi
   initRealtime();
+}
+
+window.onload = async () => {
+  await bootAdminDashboard();
 };
 
 async function downloadUserManualWord() {

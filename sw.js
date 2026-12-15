@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koboi-hris-v10'; // Strict multi-brand isolation per URL (/kbi, /frz, /mb) + safe redirect handling
+const CACHE_NAME = 'koboi-hris-v11'; // Multi-company admin pages (/admin, /admin-kbi, /admin-frz, /admin-mb) + strict isolation
 const LOCAL_ASSETS = [
   './',
   './index.html',
@@ -55,11 +55,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Jangan pernah cache panggilan API dinamis (Supabase REST/Functions/Storage, ipify)
+  // Jangan cache halaman admin atau API dinamis (Supabase REST/Functions/Storage, ipify)
   if (
     url.hostname.endsWith('.supabase.co') ||
     url.hostname === 'api.ipify.org' ||
-    url.pathname.startsWith('/functions/')
+    url.pathname.startsWith('/functions/') ||
+    url.pathname.startsWith('/admin')
   ) {
     return;
   }
