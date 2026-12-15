@@ -5198,7 +5198,10 @@ async function fetchLeaveRequests() {
 
     return `
             <tr>
-                <td><strong>${escapeHtml(lv.karyawan?.nama || "-")}</strong></td>
+                <td>
+                    <strong>${escapeHtml(lv.karyawan?.nama || "-")}</strong>
+                    <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Sisa Cuti: <strong>${escapeHtml(lv.karyawan?.sisa_cuti ?? 0)} hari</strong></div>
+                </td>
                 <td>${escapeHtml(lv.type)}</td>
                 <td>${escapeHtml(lv.start_date)} s/d ${escapeHtml(lv.end_date)}</td>
                 <td>${escapeHtml(lv.reason)}</td>
@@ -5341,7 +5344,8 @@ function buildLeaveWaMessage(lv) {
     `- Nama Lengkap : ${emp.nama || "-"}\n` +
     `- NIK          : ${emp.nik || "-"}\n` +
     `- Jabatan      : ${emp.jabatan || "-"}\n` +
-    `- Divisi       : ${emp.dept || "-"}\n\n` +
+    `- Divisi       : ${emp.dept || "-"}\n` +
+    `- Sisa Cuti    : ${emp.sisa_cuti ?? 0} hari\n\n` +
     `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
     `- Jenis Cuti   : ${lv?.type || "-"}\n` +
     `- Tanggal      : ${fmt(lv?.start_date)} s/d ${fmt(lv?.end_date)} (${durasi} hari)\n` +

@@ -217,7 +217,8 @@ Deno.serve(async (req) => {
         `- Nama Lengkap : ${karyawan?.nama || "-"}\n` +
         `- NIK          : ${karyawan?.nik || "-"}\n` +
         `- Jabatan      : ${karyawan?.jabatan || "-"}\n` +
-        `- Divisi       : ${karyawan?.dept || "-"}\n\n` +
+        `- Divisi       : ${karyawan?.dept || "-"}\n` +
+        `- Sisa Cuti    : ${karyawan?.sisa_cuti ?? 0} hari\n\n` +
         `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
         `- Jenis Cuti   : ${lv.type}\n` +
         `- Tanggal      : ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} (${durasi} hari)\n` +

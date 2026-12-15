@@ -620,7 +620,8 @@ async function submitLeave() {
           `- Nama Lengkap : ${CURRENT_USER?.nama || "-"}\n` +
           `- NIK          : ${CURRENT_USER?.nik || "-"}\n` +
           `- Jabatan      : ${CURRENT_USER?.jabatan || "-"}\n` +
-          `- Divisi       : ${CURRENT_USER?.dept || "-"}\n\n` +
+          `- Divisi       : ${CURRENT_USER?.dept || "-"}\n` +
+          `- Sisa Cuti    : ${CURRENT_USER?.sisa_cuti ?? 0} hari\n\n` +
           `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
           `- Jenis Cuti   : ${type}\n` +
           `- Tanggal      : ${fmtTgl(start)} s/d ${fmtTgl(end)} (${durasi} hari)\n` +
