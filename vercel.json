@@ -1,25 +1,31 @@
 {
+  "redirects": [
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "pt", "value": "mb" }],
+      "destination": "/mb",
+      "statusCode": 302
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "query", "key": "pt", "value": "frz" }],
+      "destination": "/frz",
+      "statusCode": 302
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "pt", "value": "mb" }],
+      "destination": "/mb",
+      "statusCode": 302
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "query", "key": "pt", "value": "frz" }],
+      "destination": "/frz",
+      "statusCode": 302
+    }
+  ],
   "rewrites": [
-    {
-      "source": "/index.html",
-      "has": [{ "type": "query", "key": "pt", "value": "mb" }],
-      "destination": "/mb.html"
-    },
-    {
-      "source": "/index.html",
-      "has": [{ "type": "query", "key": "pt", "value": "frz" }],
-      "destination": "/frz.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "query", "key": "pt", "value": "mb" }],
-      "destination": "/mb.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "query", "key": "pt", "value": "frz" }],
-      "destination": "/frz.html"
-    },
     { "source": "/mb", "destination": "/mb.html" },
     { "source": "/frz", "destination": "/frz.html" },
     { "source": "/kbi", "destination": "/index.html" }
