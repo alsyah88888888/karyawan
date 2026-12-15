@@ -5196,11 +5196,20 @@ async function fetchLeaveRequests() {
       ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Lihat</a>`
       : "-";
 
+    const sD = lv.start_date ? new Date(lv.start_date + "T00:00:00") : null;
+    const eD = lv.end_date ? new Date(lv.end_date + "T00:00:00") : null;
+    const durasiHari = (sD && eD && eD >= sD) ? Math.round((eD - sD) / 86400000) + 1 : 1;
+    const sisaNow = Number(lv.karyawan?.sisa_cuti ?? 0);
+    const isSakit = String(lv.type || "").toUpperCase().includes("SAKIT");
+    const estimasiHint = (lv.status === "PENDING" && !isSakit)
+      ? ` &rarr; <span style="color:#4338ca; font-weight:700;">sisa ${Math.max(0, sisaNow - durasiHari)} hari bila disetujui</span>`
+      : "";
+
     return `
             <tr>
                 <td>
                     <strong>${escapeHtml(lv.karyawan?.nama || "-")}</strong>
-                    <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Sisa Cuti: <strong>${escapeHtml(lv.karyawan?.sisa_cuti ?? 0)} hari</strong></div>
+                    <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">Sisa Cuti: <strong>${escapeHtml(sisaNow)} hari</strong>${estimasiHint}</div>
                 </td>
                 <td>${escapeHtml(lv.type)}</td>
                 <td>${escapeHtml(lv.start_date)} s/d ${escapeHtml(lv.end_date)}</td>
@@ -5415,11 +5424,13 @@ async function processLeave(requestId, status, employeeId) {
     if (status === "APPROVED") {
       const lvData = updatedRows[0];
       const leaveTypeUpper = (lvData.type || "").toUpperCase();
-      // Hanya potong kuota sisa_cuti untuk Cuti Tahunan (bukan Sakit/Izin Khusus)
-      const isAnnualLeave = leaveTypeUpper.includes("TAHUNAN") || leaveTypeUpper === "CUTI";
+      // Potong kuota sisa_cuti untuk semua jenis cuti kecuali SAKIT (dengan keterangan dokter)
+      const isSickLeave = leaveTypeUpper.includes("SAKIT");
 
-      if (isAnnualLeave && lvData.start_date && lvData.end_date && lvData.end_date >= lvData.start_date) {
-        const duration = Math.max(1, hitungHariKerjaEfektif(lvData.start_date, lvData.end_date));
+      if (!isSickLeave && lvData.start_date && lvData.end_date && lvData.end_date >= lvData.start_date) {
+        const sD = new Date(lvData.start_date + "T00:00:00");
+        const eD = new Date(lvData.end_date + "T00:00:00");
+        const duration = Math.max(1, Math.round((eD - sD) / 86400000) + 1);
         const { data: emp, error: empErr } = await supabaseClient
           .from("karyawan")
           .select("sisa_cuti")

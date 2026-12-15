@@ -194,11 +194,19 @@ Deno.serve(async (req) => {
       const durasi = calcCalendarDays(lv.start_date, lv.end_date);
       const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
       const adminLink = getAdminLinkForCompany(perusahaan).replace(/^https?:\/\//, "");
-      const statusLabel = lv.status === "APPROVED"
+      const statusUpper = String(lv.status || "PENDING").toUpperCase();
+      const statusLabel = statusUpper === "APPROVED"
         ? "DISETUJUI (APPROVED)"
-        : lv.status === "REJECTED"
+        : statusUpper === "REJECTED"
           ? "DITOLAK (REJECTED)"
           : "MENUNGGU PERSETUJUAN (PENDING)";
+
+      const isSakit = String(lv.type || "").toUpperCase().includes("SAKIT");
+      const sisaSekarang = Number(karyawan?.sisa_cuti ?? 0);
+      const estimasiSisa = Math.max(0, sisaSekarang - durasi);
+      const sisaCutiLine = (statusUpper === "PENDING" && !isSakit)
+        ? `${sisaSekarang} hari (sisa ${estimasiSisa} hari setelah disetujui)`
+        : `${sisaSekarang} hari`;
 
       const pesan =
         `*SURAT PERMOHONAN CUTI / IZIN*\n` +
@@ -212,7 +220,7 @@ Deno.serve(async (req) => {
         `- NIK          : ${karyawan?.nik || "-"}\n` +
         `- Jabatan      : ${karyawan?.jabatan || "-"}\n` +
         `- Divisi       : ${karyawan?.dept || "-"}\n` +
-        `- Sisa Cuti    : ${karyawan?.sisa_cuti ?? 0} hari\n\n` +
+        `- Sisa Cuti    : ${sisaCutiLine}\n\n` +
         `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
         `- Jenis Cuti   : ${lv.type}\n` +
         `- Tanggal      : ${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)} (${durasi} hari)\n` +
