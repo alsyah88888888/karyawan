@@ -521,7 +521,10 @@
             <div class="pkwt-sign-col">
               <div class="pkwt-sign-party">PIHAK PERTAMA</div>
               <div class="pkwt-sign-org">PT. Kola Borasi Indonesia</div>
-              <div class="pkwt-meterai">Meterai Rp10.000</div>
+              <div class="pkwt-digital-sig-wrap">
+                <img src="${esc(options.directorSigUrl || "ttd-direktur-kbi.png")}" alt="Tanda Tangan Direktur" class="pkwt-digital-sig-img" crossorigin="anonymous">
+                <div class="pkwt-digital-sig-stamp" style="color: #475569;">Ditandatangani oleh Pihak Pertama</div>
+              </div>
               <div class="pkwt-sign-line">( ${fill(pihak1Nama, "…………………………………………")} )</div>
               <div class="pkwt-sign-role">Jabatan: ${fill(pihak1Jabatan, "………………………")}</div>
             </div>
@@ -562,12 +565,14 @@
               <tr>
                 <td style="font-weight: 700; background: #f8fafc;">Role Sistem ERP (bila ada)</td>
                 <td>
+                  ${renderCheckbox(roleErpVal === "MANAJEMEN")} MANAJEMEN &nbsp;
                   ${renderCheckbox(roleErpVal === "ADMIN")} ADMIN &nbsp;
                   ${renderCheckbox(roleErpVal === "FINANCE")} FINANCE &nbsp;
                   ${renderCheckbox(roleErpVal === "PURCHASE")} PURCHASE &nbsp;
                   ${renderCheckbox(roleErpVal === "WAREHOUSE")} WAREHOUSE &nbsp;
                   ${renderCheckbox(roleErpVal === "SALES")} SALES &nbsp;
-                  ${renderCheckbox(roleErpVal === "TIDAK ADA" || !["ADMIN","FINANCE","PURCHASE","WAREHOUSE","SALES"].includes(roleErpVal))} Tidak ada
+                  ${renderCheckbox(roleErpVal === "LAIN-LAIN")} LAIN-LAIN &nbsp;
+                  ${renderCheckbox(roleErpVal === "TIDAK ADA" || !["MANAJEMEN","ADMIN","FINANCE","PURCHASE","WAREHOUSE","SALES","LAIN-LAIN"].includes(roleErpVal))} Tidak ada
                 </td>
               </tr>
               <tr><td style="font-weight: 700; background: #f8fafc;">Formulir yang menjadi tanggung jawabnya</td><td>${esc(c.lampiran_formulir || jobRef.formulir)}</td></tr>
@@ -607,7 +612,7 @@
               <th>Paraf PIHAK KEDUA</th>
             </tr>
             <tr>
-              <td></td>
+              <td><img src="${esc(options.directorSigUrl || "ttd-direktur-kbi.png")}" alt="Paraf Direktur" crossorigin="anonymous" style="max-height: 40px; max-width: 120px; object-fit: contain;"></td>
               <td>${isSigned ? `<img src="${c.signature_data}" alt="Paraf" style="max-height: 44px; max-width: 140px; object-fit: contain;">` : ""}</td>
             </tr>
           </table>

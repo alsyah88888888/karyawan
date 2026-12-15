@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koboi-hris-v12'; // PKWT PT. Kola Borasi Indonesia + Digital Signature + HR Guide
+const CACHE_NAME = 'koboi-hris-v13'; // PKWT Director Signature + Role ERP Manajemen/Lain-lain + UI/UX Upgrade
 const LOCAL_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const LOCAL_ASSETS = [
   './script.js',
   './employee.js',
   './pkwt-template.js',
+  './ttd-direktur-kbi.png',
   './logokoboi.png',
   './logokoboi-icon.png',
   './logofrz.png',

@@ -6312,11 +6312,12 @@ function switchAdmPkwtTab(tab) {
   Object.entries(btns).forEach(([k, id]) => {
     const el = document.getElementById(id);
     if (!el) return;
-    el.className = k === tab ? "btn btn-primary btn-small" : "btn btn-outline btn-small";
+    el.classList.toggle("active", k === tab);
   });
 
   if (tab === "preview") renderAdmPkwtPreview();
   if (tab === "guide") renderAdmPkwtGuideOnly();
+  if (typeof lucide !== "undefined") lucide.createIcons();
 }
 
 function renderAdmPkwtPreview() {
