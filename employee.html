@@ -21,7 +21,7 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- html2pdf for Payslip Download -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <link rel="stylesheet" href="employee.css">
+    <link rel="stylesheet" href="employee.css?v=20261215_PKWT1">
 </head>
 <body>
 
@@ -71,6 +71,9 @@
                 </a>
                 <a href="#" class="nav-link" aria-label="Performa Saya" title="Performa Saya" onclick="switchTab('tabPerformance', event)">
                     <i data-lucide="trending-up"></i> <span>Performa Saya</span>
+                </a>
+                <a href="#" id="navLinkPkwt" class="nav-link" style="display: none;" aria-label="Dokumen PKWT" title="Dokumen PKWT" onclick="switchTab('tabPkwt', event)">
+                    <i data-lucide="file-signature"></i> <span>Dokumen PKWT</span>
                 </a>
             </nav>
             <div class="sidebar-footer">
@@ -272,6 +275,113 @@
                 </div>
             </section>
 
+            <!-- TAB: DOKUMEN PKWT (KHUSUS PT. KOLA BORASI INDONESIA) -->
+            <section id="tabPkwt" class="tab-content" style="display: none;">
+                <div class="pkwt-hero-bar">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <h3 style="margin: 0; font-size: 1.15rem;">Perjanjian Kerja Waktu Tertentu (PKWT)</h3>
+                            <span id="empPkwtStatusBadge" class="badge badge-warning">MENUNGGU TANDA TANGAN</span>
+                        </div>
+                        <p id="empPkwtMetaLine" style="margin: 6px 0 0; font-size: 0.82rem; color: var(--text-muted);">
+                            PT. Kola Borasi Indonesia · Dokumen resmi otomatis terisi data profil Anda.
+                        </p>
+                    </div>
+                    <div class="pkwt-action-btns">
+                        <button type="button" class="btn-pkwt-secondary" onclick="printMyPkwt()">
+                            <i data-lucide="printer"></i> <span>Cetak</span>
+                        </button>
+                        <button type="button" class="btn-pkwt-primary" onclick="downloadMyPkwtPdf()">
+                            <i data-lucide="download"></i> <span>Download PDF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PANEL TANDA TANGAN DIGITAL (TAMPIL SAAT BELUM DITANDATANGANI) -->
+                <div id="empPkwtSignCard" class="data-section pkwt-sign-card" style="display: none;">
+                    <div style="margin-bottom: 14px;">
+                        <h3 style="margin: 0 0 4px;">Lengkapi Identitas &amp; Tanda Tangan Digital</h3>
+                        <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
+                            Periksa seluruh isi perjanjian (Pasal 1 s/d Pasal 15 &amp; Lampiran I) di bawah terlebih dahulu. Anda dapat melengkapi data KTP/domisili bila belum diisi HR, lalu tanda tangan di kotak di bawah ini.
+                        </p>
+                    </div>
+
+                    <div class="pkwt-bio-grid">
+                        <div class="form-group">
+                            <label>NIK (KTP)</label>
+                            <input type="text" id="empPkwtKtp" placeholder="16 digit NIK KTP" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Tempat, Tanggal Lahir</label>
+                            <input type="text" id="empPkwtTtl" placeholder="Contoh: Bogor, 12 Mei 1998" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Umur (Tahun)</label>
+                            <input type="text" id="empPkwtUmur" placeholder="Contoh: 28" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Jenis Kelamin</label>
+                            <select id="empPkwtJk" onchange="refreshEmpPkwtPreview()">
+                                <option value="">-- Pilih --</option>
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Pendidikan Terakhir</label>
+                            <input type="text" id="empPkwtPendidikan" placeholder="Contoh: SMA/SMK / D3 / S1" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Nama Jelas (Konfirmasi Tanda Tangan)</label>
+                            <input type="text" id="empPkwtSignedName" placeholder="Nama lengkap Anda" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label>Alamat Sesuai KTP</label>
+                            <input type="text" id="empPkwtAlamatKtp" placeholder="Alamat lengkap sesuai KTP" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label>Alamat Domisili Saat Ini</label>
+                            <input type="text" id="empPkwtAlamatDomisili" placeholder="Alamat tempat tinggal saat ini" oninput="refreshEmpPkwtPreview()">
+                        </div>
+                    </div>
+
+                    <div class="pkwt-sig-pad-section">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <label style="font-size: 0.82rem; font-weight: 700; color: var(--text);">Goreskan Tanda Tangan Anda di Kotak Putih Ini:</label>
+                            <button type="button" class="btn-pkwt-clear" onclick="clearEmpSignaturePad()">Hapus / Ulangi</button>
+                        </div>
+                        <div class="pkwt-canvas-wrap">
+                            <canvas id="empPkwtSigCanvas" width="560" height="160"></canvas>
+                        </div>
+                    </div>
+
+                    <label class="pkwt-agree-row">
+                        <input type="checkbox" id="empPkwtAgreeCheck">
+                        <span>Saya menyatakan telah menerima, membaca, memahami, dan menyetujui seluruh isi <strong>Perjanjian Kerja Waktu Tertentu (Pasal 1 s/d Pasal 15 &amp; Lampiran I)</strong> serta <strong>Buku Saku Karyawan KB-BSK-001 Versi 2.2</strong> PT. Kola Borasi Indonesia secara sadar dan tanpa paksaan.</span>
+                    </label>
+
+                    <div style="display: flex; justify-content: flex-end; margin-top: 14px;">
+                        <button type="button" id="btnSubmitEmpPkwtSign" class="btn-pkwt-sign" onclick="submitEmpPkwtSignature()">
+                            <i data-lucide="check-circle"></i> <span>Setujui &amp; Tandatangani PKWT</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- BANNER KONFIRMASI SUDAH DITANDATANGANI -->
+                <div id="empPkwtSignedBanner" class="pkwt-signed-banner" style="display: none;">
+                    <i data-lucide="shield-check" style="width: 24px; height: 24px; flex-shrink: 0;"></i>
+                    <div>
+                        <div style="font-weight: 800; font-size: 0.92rem;">PKWT Sudah Disetujui &amp; Ditandatangani Secara Digital</div>
+                        <div id="empPkwtSignedInfo" style="font-size: 0.8rem; opacity: 0.9; margin-top: 2px;"></div>
+                    </div>
+                </div>
+
+                <!-- PREVIEW DOKUMEN PKWT LENGKAP (HALAMAN 1-8) -->
+                <div class="pkwt-paper-viewport">
+                    <div id="empPkwtPreview"></div>
+                </div>
+            </section>
+
         </main>
     </div>
 
@@ -283,7 +393,8 @@
 
     <!-- SDK & Logic -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="employee.js?v=20261215_MULTIBRAND3"></script>
+    <script src="pkwt-template.js?v=20261215_PKWT1"></script>
+    <script src="employee.js?v=20261215_PKWT1"></script>
 
     <!-- PWA SERVICE WORKER REGISTRATION -->
     <script>

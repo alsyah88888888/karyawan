@@ -21,6 +21,9 @@ const supabaseClient = supabase.createClient(SB_URL, SB_KEY, {
 let CURRENT_USER = null;
 let MY_LOGS = [];
 let MY_HOLIDAYS = [];
+let MY_PKWT = null;
+let empSigHasStroke = false;
+let empSigInitialized = false;
 
 const STANDAR_MASUK = 9;
 
@@ -318,12 +321,22 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // --- PORTAL INITIALIZATION ---
+function isKbiEmployee(emp = CURRENT_USER) {
+  return Boolean(emp && getCompanyBranding(emp.perusahaan).key === "kbi");
+}
+
 function renderProfileHeader() {
   if (!CURRENT_USER) return;
   applyPortalBrand(CURRENT_USER.perusahaan);
   document.getElementById("welcomeMsg").innerText = `Selamat Datang, ${CURRENT_USER.nama}`;
   document.getElementById("userDept").innerText = `Departemen: ${CURRENT_USER.dept || "-"} | ID: ${CURRENT_USER.nik || "-"}`;
   document.getElementById("statLeave").innerText = CURRENT_USER.sisa_cuti || 0;
+
+  // Menu Dokumen PKWT HANYA muncul untuk karyawan PT. Kola Borasi Indonesia
+  const navPkwt = document.getElementById("navLinkPkwt");
+  if (navPkwt) {
+    navPkwt.style.display = isKbiEmployee(CURRENT_USER) ? "flex" : "none";
+  }
 }
 
 async function initPortal() {
@@ -383,6 +396,23 @@ async function syncData() {
 
   MY_LOGS = logsData || [];
   MY_HOLIDAYS = (!holRes.error && holRes.data) ? holRes.data : [];
+
+  // 3. Ambil dokumen PKWT khusus untuk karyawan PT. Kola Borasi Indonesia
+  if (isKbiEmployee(CURRENT_USER)) {
+    try {
+      const { data: pkwtRow, error: pkwtErr } = await supabaseClient
+        .from("pkwt_contracts")
+        .select("*")
+        .eq("employee_id", CURRENT_USER.id)
+        .maybeSingle();
+      MY_PKWT = (!pkwtErr && pkwtRow) ? pkwtRow : null;
+    } catch (e) {
+      console.warn("Gagal memuat data PKWT:", e);
+      MY_PKWT = null;
+    }
+  } else {
+    MY_PKWT = null;
+  }
 }
 
 // --- UI NAVIGATION ---
@@ -402,6 +432,13 @@ function switchTab(tabId, evt) {
   if (tabId === "tabPerformance") {
     renderPerformance();
     renderKpiSnapshotCard();
+  }
+  if (tabId === "tabPkwt") {
+    if (!isKbiEmployee(CURRENT_USER)) {
+      switchTab("tabDashboard");
+      return;
+    }
+    renderEmployeePkwtTab();
   }
   if (typeof lucide !== "undefined") lucide.createIcons();
 }
@@ -1000,4 +1037,241 @@ function createSlipHtml(k, d, period) {
       <p style="margin-top: 40px; font-size: 0.7rem; color: #94a3b8; text-align: center;">Dihasilkan secara otomatis oleh KOBOI ESS PORTAL pada ${escapeHtml(new Date().toLocaleString("id-ID"))}</p>
     </div>
   `;
+}
+
+// ============================================================================
+// DOKUMEN PKWT & TANDA TANGAN DIGITAL (KHUSUS PT. KOLA BORASI INDONESIA)
+// ============================================================================
+function ensurePkwtStylesInjected() {
+  if (document.getElementById("pkwtDocumentInlineStyles") || typeof PKWT_ENGINE === "undefined") return;
+  const styleEl = document.createElement("style");
+  styleEl.id = "pkwtDocumentInlineStyles";
+  styleEl.textContent = PKWT_ENGINE.getPkwtDocumentStyles();
+  document.head.appendChild(styleEl);
+}
+
+function getMergedEmployeePkwtData() {
+  const base = MY_PKWT ? { ...MY_PKWT } : {};
+  const isSigned = base.status === "SIGNED" && base.signature_data;
+  if (isSigned) return base;
+
+  const val = (id) => {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : "";
+  };
+
+  return {
+    ...base,
+    ktp_nik: val("empPkwtKtp") || base.ktp_nik || "",
+    ttl: val("empPkwtTtl") || base.ttl || "",
+    umur: val("empPkwtUmur") || base.umur || "",
+    jenis_kelamin: val("empPkwtJk") || base.jenis_kelamin || "",
+    pendidikan: val("empPkwtPendidikan") || base.pendidikan || "",
+    alamat_ktp: val("empPkwtAlamatKtp") || base.alamat_ktp || "",
+    alamat_domisili: val("empPkwtAlamatDomisili") || base.alamat_domisili || "",
+    signed_name: val("empPkwtSignedName") || base.signed_name || CURRENT_USER?.nama || "",
+  };
+}
+
+function refreshEmpPkwtPreview() {
+  if (!CURRENT_USER || typeof PKWT_ENGINE === "undefined") return;
+  ensurePkwtStylesInjected();
+  const previewEl = document.getElementById("empPkwtPreview");
+  if (!previewEl) return;
+  const merged = getMergedEmployeePkwtData();
+  // includeAdminGuide: false -> Halaman 9 (Lembar Petunjuk HR/Admin) DISEMBUNYIKAN dari Portal Karyawan!
+  previewEl.innerHTML = PKWT_ENGINE.renderPkwtDocumentHtml(CURRENT_USER, merged, {
+    includeAdminGuide: false,
+    logoUrl: "logokoboi.png",
+  });
+}
+
+function initEmpSignaturePad() {
+  const canvas = document.getElementById("empPkwtSigCanvas");
+  if (!canvas || empSigInitialized) return;
+  empSigInitialized = true;
+
+  const ctx = canvas.getContext("2d");
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  let drawing = false;
+  const getPos = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  };
+
+  const startDraw = (e) => {
+    e.preventDefault();
+    drawing = true;
+    const p = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  };
+
+  const moveDraw = (e) => {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    empSigHasStroke = true;
+  };
+
+  const endDraw = () => {
+    drawing = false;
+  };
+
+  canvas.addEventListener("mousedown", startDraw);
+  canvas.addEventListener("mousemove", moveDraw);
+  window.addEventListener("mouseup", endDraw);
+
+  canvas.addEventListener("touchstart", startDraw, { passive: false });
+  canvas.addEventListener("touchmove", moveDraw, { passive: false });
+  canvas.addEventListener("touchend", endDraw);
+}
+
+function clearEmpSignaturePad() {
+  const canvas = document.getElementById("empPkwtSigCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  empSigHasStroke = false;
+}
+
+function renderEmployeePkwtTab() {
+  if (!CURRENT_USER || !isKbiEmployee(CURRENT_USER)) return;
+  ensurePkwtStylesInjected();
+
+  const c = MY_PKWT || {};
+  const isSigned = c.status === "SIGNED" && Boolean(c.signature_data);
+
+  const badge = document.getElementById("empPkwtStatusBadge");
+  const metaLine = document.getElementById("empPkwtMetaLine");
+  const signCard = document.getElementById("empPkwtSignCard");
+  const signedBanner = document.getElementById("empPkwtSignedBanner");
+  const signedInfo = document.getElementById("empPkwtSignedInfo");
+
+  if (badge) {
+    badge.className = isSigned ? "badge badge-success" : "badge badge-warning";
+    badge.innerText = isSigned ? "SUDAH DITANDATANGANI" : "MENUNGGU TANDA TANGAN";
+  }
+
+  if (metaLine) {
+    const nomor = c.nomor_pkwt ? `Nomor: ${c.nomor_pkwt}` : "Nomor PKWT menunggu pengisian HR";
+    const periode = (c.tanggal_mulai && c.tanggal_selesai)
+      ? ` · Masa Kontrak: ${c.tanggal_mulai} s/d ${c.tanggal_selesai} (${c.durasi_bulan || 12} bulan)`
+      : "";
+    metaLine.innerText = `PT. Kola Borasi Indonesia · ${nomor}${periode}`;
+  }
+
+  if (isSigned) {
+    if (signCard) signCard.style.display = "none";
+    if (signedBanner) signedBanner.style.display = "flex";
+    if (signedInfo) {
+      const waktu = c.signed_at ? new Date(c.signed_at).toLocaleString("id-ID", {
+        day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"
+      }) + " WIB" : "-";
+      signedInfo.innerText = `Ditandatangani oleh ${c.signed_name || CURRENT_USER.nama} pada ${waktu}. Anda dapat mengunduh atau mencetak salinan PDF kapan saja.`;
+    }
+  } else {
+    if (signedBanner) signedBanner.style.display = "none";
+    if (signCard) signCard.style.display = "block";
+
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = v || "";
+    };
+    setVal("empPkwtKtp", c.ktp_nik || "");
+    setVal("empPkwtTtl", c.ttl || "");
+    setVal("empPkwtUmur", c.umur || "");
+    setVal("empPkwtJk", c.jenis_kelamin || "");
+    setVal("empPkwtPendidikan", c.pendidikan || "");
+    setVal("empPkwtAlamatKtp", c.alamat_ktp || "");
+    setVal("empPkwtAlamatDomisili", c.alamat_domisili || "");
+    setVal("empPkwtSignedName", c.signed_name || CURRENT_USER.nama || "");
+
+    initEmpSignaturePad();
+  }
+
+  refreshEmpPkwtPreview();
+  if (typeof lucide !== "undefined") lucide.createIcons();
+}
+
+async function submitEmpPkwtSignature() {
+  if (!CURRENT_USER || !isKbiEmployee(CURRENT_USER)) return;
+
+  const agree = document.getElementById("empPkwtAgreeCheck")?.checked;
+  if (!agree) {
+    alert("Harap centang kotak pernyataan persetujuan PKWT & Buku Saku Karyawan terlebih dahulu.");
+    return;
+  }
+
+  if (!empSigHasStroke) {
+    alert("Harap goreskan tanda tangan Anda pada kotak tanda tangan terlebih dahulu.");
+    return;
+  }
+
+  const signedName = (document.getElementById("empPkwtSignedName")?.value || CURRENT_USER.nama || "").trim();
+  if (!signedName) {
+    alert("Nama jelas wajib diisi.");
+    return;
+  }
+
+  const canvas = document.getElementById("empPkwtSigCanvas");
+  const signatureData = canvas ? canvas.toDataURL("image/png") : "";
+
+  const btn = document.getElementById("btnSubmitEmpPkwtSign");
+  if (btn) btn.disabled = true;
+  showLoading(true);
+
+  try {
+    const { data, error } = await supabaseClient.rpc("employee_sign_pkwt", {
+      p_signature_data: signatureData,
+      p_signed_name: signedName,
+      p_ktp_nik: (document.getElementById("empPkwtKtp")?.value || "").trim(),
+      p_ttl: (document.getElementById("empPkwtTtl")?.value || "").trim(),
+      p_umur: (document.getElementById("empPkwtUmur")?.value || "").trim(),
+      p_jenis_kelamin: (document.getElementById("empPkwtJk")?.value || "").trim(),
+      p_pendidikan: (document.getElementById("empPkwtPendidikan")?.value || "").trim(),
+      p_alamat_ktp: (document.getElementById("empPkwtAlamatKtp")?.value || "").trim(),
+      p_alamat_domisili: (document.getElementById("empPkwtAlamatDomisili")?.value || "").trim(),
+      p_user_agent: navigator.userAgent || "",
+    });
+    if (error) throw error;
+
+    MY_PKWT = data;
+    alert("Terima kasih! Dokumen PKWT Anda berhasil disetujui dan ditandatangani secara digital.");
+    renderEmployeePkwtTab();
+  } catch (err) {
+    alert("Gagal menyimpan tanda tangan PKWT: " + (err.message || err));
+  } finally {
+    showLoading(false);
+    if (btn) btn.disabled = false;
+  }
+}
+
+function downloadMyPkwtPdf() {
+  if (!CURRENT_USER || typeof PKWT_ENGINE === "undefined") return;
+  PKWT_ENGINE.downloadPkwtPdf(CURRENT_USER, getMergedEmployeePkwtData(), {
+    includeAdminGuide: false,
+    logoUrl: "logokoboi.png",
+  });
+}
+
+function printMyPkwt() {
+  if (!CURRENT_USER || typeof PKWT_ENGINE === "undefined") return;
+  PKWT_ENGINE.printPkwtDocument(CURRENT_USER, getMergedEmployeePkwtData(), {
+    includeAdminGuide: false,
+    logoUrl: "logokoboi.png",
+  });
 }

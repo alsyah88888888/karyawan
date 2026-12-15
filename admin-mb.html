@@ -1379,11 +1379,177 @@
         </div>
     </div>
 
+    <!-- MODAL MANAJEMEN PKWT (KHUSUS PT. KOLA BORASI INDONESIA) -->
+    <div id="modalPkwtAdmin" class="modal-overlay" style="display: none; z-index: 2500;">
+        <div class="modal-content" style="max-width: 920px; width: 95%; max-height: 92vh; overflow-y: auto; border-radius: 22px; padding: 0;">
+            <div style="background: linear-gradient(135deg, #1e293b 0%, #312e81 100%); color: white; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <h3 id="admPkwtHeaderTitle" style="margin: 0; font-size: 1.15rem; font-weight: 800;">Kelola PKWT Karyawan</h3>
+                        <span id="admPkwtStatusPill" style="font-size: 0.7rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(245,158,11,0.25); color: #fde68a;">MENUNGGU TTD</span>
+                    </div>
+                    <p id="admPkwtHeaderSub" style="margin: 3px 0 0; font-size: 0.78rem; opacity: 0.85;">PT. Kola Borasi Indonesia · Perjanjian Kerja Waktu Tertentu</p>
+                </div>
+                <button type="button" onclick="tutupModalPkwt()" style="background: rgba(255,255,255,0.16); color: white; border: none; width: 34px; height: 34px; border-radius: 10px; font-size: 1.2rem; cursor: pointer; font-weight: 700;">×</button>
+            </div>
+
+            <!-- SUB-TABS -->
+            <div style="display: flex; gap: 8px; padding: 14px 24px 0; border-bottom: 1px solid #e2e8f0; background: #f8fafc; flex-wrap: wrap;">
+                <button type="button" id="admPkwtTabBtnForm" class="btn btn-primary btn-small" onclick="switchAdmPkwtTab('form')" style="border-radius: 10px 10px 0 0; font-weight: 800;">1. Data Kontrak HR</button>
+                <button type="button" id="admPkwtTabBtnPreview" class="btn btn-outline btn-small" onclick="switchAdmPkwtTab('preview')" style="border-radius: 10px 10px 0 0; font-weight: 700;">2. Preview &amp; PDF (Hal. 1–8)</button>
+                <button type="button" id="admPkwtTabBtnGuide" class="btn btn-outline btn-small" onclick="switchAdmPkwtTab('guide')" style="border-radius: 10px 10px 0 0; font-weight: 700; color: #c2410c; border-color: #fdba74;">3. Petunjuk Pengisian HR (Hal. 9)</button>
+            </div>
+
+            <div style="padding: 20px 24px;">
+                <!-- PANE 1: FORM HR -->
+                <div id="admPkwtPaneForm">
+                    <div id="admPkwtSignedBox" style="display: none; background: #ecfdf5; border: 1.5px solid #10b981; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <img id="admPkwtSigThumb" src="" alt="TTD" style="height: 48px; max-width: 150px; background: #fff; border: 1px solid #a7f3d0; border-radius: 8px; padding: 4px; object-fit: contain;">
+                            <div>
+                                <div style="font-weight: 800; color: #065f46; font-size: 0.88rem;">Sudah Ditandatangani Secara Digital oleh Karyawan</div>
+                                <div id="admPkwtSignedMeta" style="font-size: 0.78rem; color: #047857;"></div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-small" onclick="resetTandaTanganPkwt()" style="border-color: #ef4444; color: #b91c1c; font-weight: 700;">Reset TTD (Perpanjangan/Revisi)</button>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+                        <div class="form-group">
+                            <label>Nomor PKWT</label>
+                            <input type="text" id="admPkwtNomor" placeholder="001/PKWT/KBI/XII/2026">
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Surat</label>
+                            <input type="date" id="admPkwtTglSurat">
+                        </div>
+                        <div class="form-group">
+                            <label>Nama Pihak Pertama (Perwakilan PT)</label>
+                            <input type="text" id="admPkwtP1Nama" placeholder="Nama Direktur / HRD">
+                        </div>
+                        <div class="form-group">
+                            <label>Jabatan Pihak Pertama</label>
+                            <input type="text" id="admPkwtP1Jabatan" placeholder="Direktur / HRD">
+                        </div>
+                        <div class="form-group">
+                            <label>Dasar PKWT (Pasal 2 Ayat 1)</label>
+                            <select id="admPkwtDasar">
+                                <option value="waktu_singkat">Selesai dalam waktu tidak terlalu lama</option>
+                                <option value="musiman">Bersifat musiman / peningkatan volume</option>
+                                <option value="produk_baru">Produk baru / kegiatan baru / penjajakan</option>
+                                <option value="tidak_tetap">Jenis &amp; sifat tidak tetap (lainnya)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Keterangan Dasar Lainnya (bila opsi 4)</label>
+                            <input type="text" id="admPkwtDasarLain" placeholder="Opsional...">
+                        </div>
+                        <div class="form-group">
+                            <label>Durasi Kontrak (Bulan, maks 60)</label>
+                            <input type="number" id="admPkwtDurasi" min="1" max="60" value="12" onchange="autoCalcAdmPkwtEnd()">
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Mulai Kontrak</label>
+                            <input type="date" id="admPkwtTglMulai" onchange="autoCalcAdmPkwtEnd()">
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Selesai Kontrak</label>
+                            <input type="date" id="admPkwtTglSelesai">
+                        </div>
+                        <div class="form-group">
+                            <label>Atasan Langsung</label>
+                            <input type="text" id="admPkwtAtasan" placeholder="Contoh: Head of Office / Kepala Gudang">
+                        </div>
+                        <div class="form-group">
+                            <label>Tempat Kerja</label>
+                            <input type="text" id="admPkwtTempatKerja" placeholder="Kantor & Gudang Pusat">
+                        </div>
+                        <div class="form-group">
+                            <label>Tanggal Pembayaran Upah / Bulan</label>
+                            <input type="number" id="admPkwtTglBayar" min="1" max="31" value="28">
+                        </div>
+                        <div class="form-group">
+                            <label>Tunjangan Tetap (Rp / Bulan)</label>
+                            <input type="number" id="admPkwtTunjTetap" min="0" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Keterangan Tunjangan Tetap</label>
+                            <input type="text" id="admPkwtTunjTetapKet" placeholder="Contoh: Tunjangan Jabatan">
+                        </div>
+                        <div class="form-group">
+                            <label>Tunjangan Tidak Tetap (Rp)</label>
+                            <input type="number" id="admPkwtTunjTdkTetap" min="0" value="0">
+                        </div>
+                        <div class="form-group">
+                            <label>Ket. Tunjangan Tidak Tetap</label>
+                            <input type="text" id="admPkwtTunjTdkTetapKet" placeholder="Uang Makan / Transport">
+                        </div>
+                        <div class="form-group">
+                            <label>Role Sistem ERP (Lampiran I)</label>
+                            <select id="admPkwtRoleErp">
+                                <option value="Tidak ada">Tidak ada</option>
+                                <option value="ADMIN">ADMIN</option>
+                                <option value="FINANCE">FINANCE</option>
+                                <option value="PURCHASE">PURCHASE</option>
+                                <option value="WAREHOUSE">WAREHOUSE</option>
+                                <option value="SALES">SALES</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Formulir Tanggung Jawab (Lampiran I)</label>
+                            <input type="text" id="admPkwtFormulir" placeholder="Otomatis sesuai jabatan">
+                        </div>
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label>Indikator Kinerja Utama (Lampiran I)</label>
+                            <input type="text" id="admPkwtKpi" placeholder="Otomatis sesuai jabatan">
+                        </div>
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label>Persyaratan Khusus Jabatan (Lampiran I)</label>
+                            <input type="text" id="admPkwtSyarat" placeholder="Contoh: SIM sesuai golongan armada, masih berlaku">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-outline" onclick="tutupModalPkwt()">Tutup</button>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-outline" onclick="switchAdmPkwtTab('preview')" style="border-color: #4f46e5; color: #4338ca; font-weight: 700;">Preview Dokumen</button>
+                            <button type="button" id="btnSimpanPkwtAdmin" class="btn btn-primary" onclick="simpanPkwtAdmin()" style="font-weight: 800;">Simpan &amp; Terbitkan ke Portal Karyawan</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANE 2: PREVIEW & PDF (HALAMAN 1-8) -->
+                <div id="admPkwtPanePreview" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; background: #f8fafc; padding: 12px 16px; border-radius: 12px; border: 1px solid #e2e8f0;">
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 700; color: #334155; cursor: pointer;">
+                            <input type="checkbox" id="admPkwtIncludeGuideChk" onchange="renderAdmPkwtPreview()">
+                            <span>Sertakan Halaman 9 (Lembar Petunjuk HR) saat cetak/PDF</span>
+                        </label>
+                        <div style="display: flex; gap: 8px;">
+                            <button type="button" class="btn btn-outline btn-small" onclick="cetakAdmPkwt()" style="font-weight: 700;">Cetak / Print</button>
+                            <button type="button" class="btn btn-primary btn-small" onclick="downloadAdmPkwtPdf()" style="font-weight: 800;">Download PDF</button>
+                        </div>
+                    </div>
+                    <div id="admPkwtPreviewContainer" style="max-height: 62vh; overflow-y: auto; padding: 8px; background: #e2e8f0; border-radius: 14px;"></div>
+                </div>
+
+                <!-- PANE 3: HALAMAN 9 PETUNJUK PENGISIAN KHUSUS HR/ADMIN -->
+                <div id="admPkwtPaneGuide" style="display: none;">
+                    <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #9a3412; font-weight: 600;">
+                        Halaman 9 ini hanya terlihat di Dashboard Admin/HR dan <strong>disembunyikan secara otomatis</strong> dari Portal Karyawan.
+                    </div>
+                    <div id="admPkwtGuideContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script>window.__ADMIN_PAGE_SCOPE__ = "Mitra Belanja";</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="admin.js?v=20261215_RBAC2"></script>
+    <script src="pkwt-template.js?v=20261215_PKWT1"></script>
+    <script src="admin.js?v=20261215_PKWT1"></script>
     <script>
         // Initialize Lucide Icons
         lucide.createIcons();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koboi-hris-v11'; // Multi-company admin pages (/admin, /admin-kbi, /admin-frz, /admin-mb) + strict isolation
+const CACHE_NAME = 'koboi-hris-v12'; // PKWT PT. Kola Borasi Indonesia + Digital Signature + HR Guide
 const LOCAL_ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const LOCAL_ASSETS = [
   './employee.css',
   './script.js',
   './employee.js',
+  './pkwt-template.js',
   './logokoboi.png',
   './logokoboi-icon.png',
   './logofrz.png',
