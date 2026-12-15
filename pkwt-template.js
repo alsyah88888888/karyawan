@@ -899,7 +899,7 @@
     `;
   }
 
-  function downloadPkwtPdf(emp, contract, options = {}) {
+  async function downloadPkwtPdf(emp, contract, options = {}) {
     const htmlBody = renderPkwtDocumentHtml(emp, contract, options);
     const filename = `PKWT_KBI_${String(emp?.nama || "Karyawan").replace(/[^a-zA-Z0-9]+/g, "_")}.pdf`;
 
@@ -908,29 +908,78 @@
       return;
     }
 
-    const wrapper = document.createElement("div");
-    wrapper.style.position = "fixed";
-    wrapper.style.left = "-99999px";
-    wrapper.style.top = "0";
-    wrapper.style.width = "760px";
-    wrapper.style.background = "#ffffff";
-    wrapper.innerHTML = `<style>${getPkwtDocumentStyles()} .pkwt-page{border:none;box-shadow:none;margin:0;padding:10px 14px;}</style>${htmlBody}`;
-    document.body.appendChild(wrapper);
+    // Simpan posisi scroll agar html2canvas menangkap dari koordinat (0, 0) dengan sempurna
+    const prevScrollX = window.scrollX || window.pageXOffset || 0;
+    const prevScrollY = window.scrollY || window.pageYOffset || 0;
 
-    return html2pdf()
-      .set({
-        margin: [10, 10, 10, 10],
-        filename,
-        image: { type: "jpeg", quality: 0.96 },
-        html2canvas: { scale: 2, useCORS: true, logging: false },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"], before: ".pkwt-page-break" },
+    // Overlay loading agar tampilan rapi selama proses render PDF berlangsung
+    const backdrop = document.createElement("div");
+    backdrop.style.cssText =
+      "position:fixed;inset:0;z-index:999999;background:rgba(15,23,42,0.82);display:flex;align-items:center;justify-content:center;color:#fff;font-family:Outfit,Arial,sans-serif;font-weight:700;font-size:15px;";
+    backdrop.innerHTML = `<div style="background:#1e293b;padding:18px 26px;border-radius:14px;border:1px solid rgba(255,255,255,0.15);box-shadow:0 20px 50px rgba(0,0,0,0.45);">Menyiapkan file PDF PKWT... Mohon tunggu sebentar</div>`;
+
+    // Wrapper harus berada di koordinat (0,0) dalam dokumen agar html2canvas TIDAK menghasilkan halaman putih kosong
+    const wrapper = document.createElement("div");
+    wrapper.style.cssText =
+      "position:absolute;top:0;left:0;width:760px;background:#ffffff;z-index:999990;padding:0;margin:0;";
+    wrapper.innerHTML = `
+      <style>
+        ${getPkwtDocumentStyles()}
+        .pkwt-page { border: none !important; box-shadow: none !important; margin: 0 !important; padding: 10px 16px !important; border-radius: 0 !important; }
+      </style>
+      ${htmlBody}
+    `;
+
+    document.body.appendChild(wrapper);
+    document.body.appendChild(backdrop);
+    window.scrollTo(0, 0);
+
+    // Tunggu seluruh gambar (logo & tanda tangan digital) selesai dimuat
+    const imgs = Array.from(wrapper.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map((img) => {
+        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+        return new Promise((resolve) => {
+          img.onload = resolve;
+          img.onerror = resolve;
+          setTimeout(resolve, 2500);
+        });
       })
-      .from(wrapper)
-      .save()
-      .finally(() => {
-        wrapper.remove();
-      });
+    );
+
+    try {
+      await html2pdf()
+        .set({
+          margin: [10, 10, 10, 10],
+          filename,
+          image: { type: "jpeg", quality: 0.95 },
+          html2canvas: {
+            scale: 2,
+            useCORS: true,
+            allowTaint: true,
+            scrollX: 0,
+            scrollY: 0,
+            windowWidth: 794,
+            backgroundColor: "#ffffff",
+            logging: false,
+          },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          pagebreak: {
+            mode: ["css", "legacy"],
+            before: ".pkwt-page-break",
+            avoid: ["tr", ".pkwt-sign-grid", ".pkwt-paraf-table"],
+          },
+        })
+        .from(wrapper)
+        .save();
+    } catch (err) {
+      console.error("Gagal generate PDF PKWT:", err);
+      printPkwtDocument(emp, contract, options);
+    } finally {
+      wrapper.remove();
+      backdrop.remove();
+      window.scrollTo(prevScrollX, prevScrollY);
+    }
   }
 
   function printPkwtDocument(emp, contract, options = {}) {
