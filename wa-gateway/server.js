@@ -9,12 +9,16 @@ const crypto = require("crypto");
 const express = require("express");
 const pino = require("pino");
 const qrcodeTerminal = require("qrcode-terminal");
-const {
-  default: makeWASocket,
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-} = require("@whiskeysockets/baileys");
+
+// Baileys v7+ menggunakan ESM, sehingga dimuat dinamis lewat import() agar
+// kompatibel 100% dengan ekosistem CommonJS / PM2 yang sudah ada di VPS.
+let baileysModulePromise = null;
+function loadBaileys() {
+  if (!baileysModulePromise) {
+    baileysModulePromise = import("@whiskeysockets/baileys");
+  }
+  return baileysModulePromise;
+}
 
 const PORT = Number(process.env.PORT || 5501);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -103,14 +107,33 @@ async function startSock() {
       sock = null;
     }
 
+    const baileys = await loadBaileys();
+    const makeWASocket = baileys.default || baileys.makeWASocket;
+    const {
+      useMultiFileAuthState,
+      DisconnectReason,
+      fetchLatestWaWebVersion,
+      fetchLatestBaileysVersion,
+    } = baileys;
+
     const { state, saveCreds } = await useMultiFileAuthState("./auth_session");
-    const { version } = await fetchLatestBaileysVersion();
+    let version;
+    try {
+      const vInfo = typeof fetchLatestWaWebVersion === "function"
+        ? await fetchLatestWaWebVersion({})
+        : await fetchLatestBaileysVersion();
+      version = vInfo?.version;
+    } catch (vErr) {
+      console.warn("[wa-gateway] Gagal mengambil versi WA Web terbaru, memakai default Baileys:", vErr?.message || vErr);
+    }
 
     const currentSock = makeWASocket({
-      version,
+      ...(version ? { version } : {}),
       auth: state,
       logger,
-      printQRInTerminal: false,
+      defaultQueryTimeoutMs: 60000,
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
     });
     sock = currentSock;
 
