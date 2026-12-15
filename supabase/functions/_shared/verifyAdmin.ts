@@ -7,7 +7,7 @@
 // bisa dipanggil siapa saja tanpa otorisasi sama sekali.
 
 import * as jose from "https://esm.sh/jose@5";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 
 const JWT_ISSUER = Deno.env.get("JWT_ISSUER")!;
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;

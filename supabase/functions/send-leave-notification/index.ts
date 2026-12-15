@@ -10,7 +10,7 @@
 // Secret : supabase secrets set ADMIN_NOTIFY_PHONE=628xxxxxxxxxx
 //          (WA_GATEWAY_URL, WA_GATEWAY_SECRET, JWT_ISSUER sudah ada dari fitur lain)
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { verifyAnyUser } from "../_shared/verifyAdmin.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -189,17 +189,11 @@ Deno.serve(async (req) => {
       if (event === "resend_admin" && !isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim ulang pengajuan cuti" }, 403);
       if (!ADMIN_NOTIFY_PHONE) return json({ error: "ADMIN_NOTIFY_PHONE belum di-set" }, 500);
 
-      let attachmentNote = "-";
-      if (lv.attachment_url) {
-        const { data: signed } = await supabase.storage
-          .from("leave-attachments")
-          .createSignedUrl(lv.attachment_url, 7 * 24 * 3600);
-        attachmentNote = signed?.signedUrl ? signed.signedUrl : "Terlampir di Dashboard Admin";
-      }
+      const attachmentNote = lv.attachment_url ? "Terlampir (lihat di Dashboard Admin)" : "-";
 
       const durasi = calcCalendarDays(lv.start_date, lv.end_date);
       const perusahaan = karyawan?.perusahaan || "PT. Kola Borasi Indonesia";
-      const adminLink = getAdminLinkForCompany(perusahaan);
+      const adminLink = getAdminLinkForCompany(perusahaan).replace(/^https?:\/\//, "");
       const statusLabel = lv.status === "APPROVED"
         ? "DISETUJUI (APPROVED)"
         : lv.status === "REJECTED"
@@ -229,8 +223,7 @@ Deno.serve(async (req) => {
         `Hormat saya,\n` +
         `*${karyawan?.nama || "-"}*\n\n` +
         `--------------------------------\n` +
-        `Proses persetujuan melalui Dashboard HRIS:\n` +
-        `${adminLink}`;
+        `Dashboard HRIS: ${adminLink}`;
 
       const provider = await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
       return json({ ok: true, target: ADMIN_NOTIFY_PHONE, provider });

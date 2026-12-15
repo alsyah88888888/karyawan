@@ -5374,17 +5374,10 @@ async function kirimCutiKeWaAdmin(leaveId) {
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok || out.error) throw new Error(out.error || `HTTP ${res.status}`);
-    showToast(`Surat pengajuan cuti berhasil dikirim otomatis ke WA +${LEAVE_NOTIFY_WA_NUMBER}!`, "success");
+    showToast(`Surat pengajuan cuti berhasil dikirim otomatis dari server WA (+6285210186118) ke +${LEAVE_NOTIFY_WA_NUMBER}!`, "success");
   } catch (e) {
-    console.warn("Gateway WA otomatis gagal, mengalihkan ke WhatsApp langsung:", e);
-    const lv = ALL_LEAVES.find((x) => String(x.id) === String(leaveId));
-    if (lv) {
-      const waUrl = `https://wa.me/${LEAVE_NOTIFY_WA_NUMBER}?text=${encodeURIComponent(buildLeaveWaMessage(lv))}`;
-      showToast("Gateway WA server sedang offline — membuka WhatsApp langsung ke +6281386175161...", "info");
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-    } else {
-      showToast("Gagal mengirim ke WA: " + (e.message || e), "error");
-    }
+    console.error("Gagal mengirim lewat server WA otomatis:", e);
+    showToast("Server WA (+6285210186118) belum terhubung/perlu update di VPS: " + (e.message || e), "error");
   } finally {
     showLoading(false);
   }

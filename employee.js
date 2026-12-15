@@ -595,43 +595,9 @@ async function submitLeave() {
     }
 
     if (waSent) {
-      alert("Pengajuan cuti berhasil dikirim & surat cuti otomatis sudah diteruskan ke WA +6281386175161!");
+      alert("Pengajuan cuti berhasil dikirim & surat cuti otomatis sudah diteruskan ke WA Pimpinan/HRD!");
     } else {
-      const openDirect = confirm(
-        "Pengajuan cuti berhasil tersimpan di sistem! Server WA otomatis sedang dalam pemeliharaan.\n\nKlik OK untuk langsung mengirim surat cuti lewat aplikasi WhatsApp ke +6281386175161 sekarang."
-      );
-      if (openDirect) {
-        const perusahaan = CURRENT_USER?.perusahaan || "PT. Kola Borasi Indonesia";
-        const fmtTgl = (iso) => {
-          const d = new Date(iso + "T00:00:00");
-          return isNaN(d.getTime()) ? iso : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-        };
-        const sD = new Date(start + "T00:00:00");
-        const eD = new Date(end + "T00:00:00");
-        const durasi = (!isNaN(sD) && !isNaN(eD) && eD >= sD) ? Math.round((eD - sD) / 86400000) + 1 : 1;
-        const pesanWa =
-          `*SURAT PERMOHONAN CUTI / IZIN*\n` +
-          `*${perusahaan.toUpperCase()}*\n` +
-          `================================\n\n` +
-          `Yth. Pimpinan / HRD ${perusahaan}\n` +
-          `Di tempat\n\n` +
-          `Dengan hormat,\n\n` +
-          `Saya yang bertanda tangan di bawah ini:\n` +
-          `- Nama Lengkap : ${CURRENT_USER?.nama || "-"}\n` +
-          `- NIK          : ${CURRENT_USER?.nik || "-"}\n` +
-          `- Jabatan      : ${CURRENT_USER?.jabatan || "-"}\n` +
-          `- Divisi       : ${CURRENT_USER?.dept || "-"}\n` +
-          `- Sisa Cuti    : ${CURRENT_USER?.sisa_cuti ?? 0} hari\n\n` +
-          `Dengan ini bermaksud mengajukan permohonan cuti/izin dengan rincian sebagai berikut:\n` +
-          `- Jenis Cuti   : ${type}\n` +
-          `- Tanggal      : ${fmtTgl(start)} s/d ${fmtTgl(end)} (${durasi} hari)\n` +
-          `- Keperluan    : ${reason}\n` +
-          `- Status       : MENUNGGU PERSETUJUAN (PENDING)\n\n` +
-          `Demikian surat permohonan ini saya sampaikan. Atas perhatian dan persetujuan Bapak/Ibu, saya ucapkan terima kasih.\n\n` +
-          `Hormat saya,\n` +
-          `*${CURRENT_USER?.nama || "-"}*`;
-        window.open(`https://wa.me/6281386175161?text=${encodeURIComponent(pesanWa)}`, "_blank", "noopener,noreferrer");
-      }
+      alert("Pengajuan cuti berhasil tersimpan di sistem HRIS! Menunggu persetujuan HRD (notifikasi WA otomatis sedang dalam pemeliharaan server).");
     }
     document.getElementById("leaveStart").value = "";
     document.getElementById("leaveEnd").value = "";
