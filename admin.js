@@ -109,6 +109,13 @@ function syncCompanyDropdownOptions() {
   }
 }
 
+function getActiveCompanyLogo(compName = ACTIVE_COMPANY) {
+  const norm = normalizeCompanyName(compName) || compName || "ALL";
+  if (norm === "PT. Fortune Reef Zona") return "logofrz-icon.png";
+  if (norm === "Mitra Belanja") return "logomitrabelanja-icon.png";
+  return "logokoboi.png";
+}
+
 function updateCompanyUI() {
   const normActive = normalizeCompanyName(ACTIVE_COMPANY) || ACTIVE_COMPANY || "ALL";
 
@@ -165,25 +172,46 @@ function updateCompanyUI() {
     modalComp.value = normActive;
   }
 
-  // 5. Update badge & logo di sidebar kiri
+  // 5. Update badge, logo, judul brand & favicon sesuai perusahaan aktif
   const badge = document.getElementById("sidebarCompanyBadge");
   const sideLogo = document.querySelector("#mainSidebar .brand img");
+  const sideTitle = document.querySelector("#mainSidebar .brand h1");
+  const favicon = document.querySelector('link[rel="icon"]');
+
+  let brandShort = "KOBOI";
+  let badgeText = "Holding (Semua PT)";
+  let logoSrc = "logokoboi.png";
+  let lightLogoBg = false;
+
+  if (normActive === "PT. Kola Borasi Indonesia") {
+    brandShort = "KOBOI";
+    badgeText = "PT. Kola Borasi Indonesia";
+    logoSrc = "logokoboi.png";
+  } else if (normActive === "PT. Fortune Reef Zona") {
+    brandShort = "FRZ";
+    badgeText = "PT. Fortune Reef Zona";
+    logoSrc = "logofrz-icon.png";
+    lightLogoBg = true;
+  } else if (normActive === "Mitra Belanja") {
+    brandShort = "MITRA";
+    badgeText = "Mitra Belanja";
+    logoSrc = "logomitrabelanja-icon.png";
+    lightLogoBg = true;
+  }
+
   if (badge) {
-    if (normActive === "PT. Kola Borasi Indonesia") {
-      badge.innerText = "PT. Kola Borasi Indonesia";
-      if (sideLogo) { sideLogo.src = "logokoboi.png"; sideLogo.style.background = ""; }
-    } else if (normActive === "PT. Fortune Reef Zona") {
-      badge.innerText = "PT. Fortune Reef Zona";
-      if (sideLogo) { sideLogo.src = "logofrz-icon.png"; sideLogo.style.background = "#ffffff"; }
-    } else if (normActive === "Mitra Belanja") {
-      badge.innerText = "Mitra Belanja";
-      if (sideLogo) { sideLogo.src = "logomitrabelanja-icon.png"; sideLogo.style.background = "#ffffff"; }
-    } else {
-      badge.innerText = "Holding (Semua PT)";
-      if (sideLogo) { sideLogo.src = "logokoboi.png"; sideLogo.style.background = ""; }
-    }
+    badge.innerText = badgeText;
     badge.style.display = "inline-block";
   }
+  if (sideTitle) sideTitle.innerText = brandShort;
+  if (sideLogo) {
+    sideLogo.src = logoSrc;
+    sideLogo.style.background = lightLogoBg ? "#ffffff" : "";
+    sideLogo.style.padding = lightLogoBg ? "3px" : "";
+    sideLogo.style.borderRadius = lightLogoBg ? "10px" : "";
+  }
+  if (favicon) favicon.href = logoSrc;
+  document.title = `${brandShort} - Admin Premium Dashboard`;
 }
 
 function onCompanyChange(comp) {
@@ -2724,8 +2752,8 @@ function exportKPIReport() {
       <!-- Header Ramping Satu Baris -->
       <header style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #4f46e5; padding-bottom: 10px; margin-bottom: 15px;">
         <div style="display: flex; align-items: center; gap: 10px;">
-          <img src="logokoboi.png" style="width: 35px; height: 35px;">
-          <h1 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #4f46e5;">${compTitle}</h1>
+          <img src="${getActiveCompanyLogo()}" style="width: 38px; height: 38px; border-radius: 8px; object-fit: contain;">
+          <h1 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #4f46e5;">${escapeHtml(compTitle)}</h1>
         </div>
         <div style="text-align: right;">
           <div style="font-size: 0.9rem; font-weight: 800; color: #1e293b;">KPI PERFORMANCE REPORT</div>
@@ -4219,7 +4247,7 @@ async function cetakLaporanRekapitulasi(customParams = {}) {
     <!-- KOP LAPORAN -->
     <div class="header-kop">
       <div class="brand-section">
-        <img src="logokoboi.png" alt="Logo Perusahaan" onerror="this.style.display='none'">
+        <img src="${getActiveCompanyLogo(targetCompany)}" alt="Logo Perusahaan" onerror="this.style.display='none'">
         <div class="doc-title">
           <h1>Laporan Rekapitulasi Presensi, Ketidakhadiran & Payroll</h1>
           <p>${compTitle}</p>
@@ -5492,11 +5520,16 @@ async function cetakLaporanLupaAbsenPDF() {
   content.style.padding = "20px";
   content.style.fontFamily = "Arial, sans-serif";
 
+  const activeEntityName = (ACTIVE_COMPANY && ACTIVE_COMPANY !== "ALL")
+    ? ACTIVE_COMPANY.toUpperCase()
+    : "HOLDING GROUP (SEMUA PERUSAHAAN)";
+
   const headerHtml = `
     <div style="text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px;">
-      <h1 style="margin: 0; font-size: 18pt;">PT. KOLA BORASI INDONESIA</h1>
+      <img src="${getActiveCompanyLogo()}" style="width: 44px; height: 44px; border-radius: 10px; object-fit: contain; margin-bottom: 6px;">
+      <h1 style="margin: 0; font-size: 18pt;">${escapeHtml(activeEntityName)}</h1>
       <p style="margin: 5px 0; font-size: 10pt;">Laporan Deteksi Lupa Presensi (Hari Kerja)</p>
-      <p style="margin: 0; font-size: 9pt; font-weight: bold;">Periode: ${tglMulaiStr} s/d ${tglSelesaiStr}</p>
+      <p style="margin: 0; font-size: 9pt; font-weight: bold;">Periode: ${escapeHtml(tglMulaiStr)} s/d ${escapeHtml(tglSelesaiStr)}</p>
     </div>
     <table style="width: 100%; border-collapse: collapse; font-size: 10pt;">
       <thead>
@@ -5511,9 +5544,9 @@ async function cetakLaporanLupaAbsenPDF() {
     const cells = tr.querySelectorAll("td");
     return `
             <tr>
-              <td style="border: 1px solid #cbd5e1; padding: 8px;">${cells[0].innerText}</td>
-              <td style="border: 1px solid #cbd5e1; padding: 8px;">${cells[1].innerText}</td>
-              <td style="border: 1px solid #cbd5e1; padding: 8px;">${cells[2].innerText}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 8px;">${escapeHtml(cells[0]?.innerText || "")}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 8px;">${escapeHtml(cells[1]?.innerText || "")}</td>
+              <td style="border: 1px solid #cbd5e1; padding: 8px;">${escapeHtml(cells[2]?.innerText || "")}</td>
             </tr>`;
   }).join("")}
       </tbody>
