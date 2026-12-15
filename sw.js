@@ -1,4 +1,4 @@
-8617const CACHE_NAME = 'koboi-hris-v13'; // PKWT Director Signature + Role ERP Manajemen/Lain-lain + UI/UX Upgrade
+const CACHE_NAME = 'koboi-hris-v13'; // PKWT Director Signature + Role ERP Manajemen/Lain-lain + UI/UX Upgrade
 const LOCAL_ASSETS = [
   './',
   './index.html',
