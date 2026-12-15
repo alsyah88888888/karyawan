@@ -314,7 +314,7 @@
             <tr><td class="lbl">Pendidikan terakhir</td><td class="sep">:</td><td>${fill(c.pendidikan, "…………………………………………")}</td></tr>
             <tr><td class="lbl">Alamat sesuai KTP</td><td class="sep">:</td><td>${fill(c.alamat_ktp, "…………………………………………")}</td></tr>
             <tr><td class="lbl">Alamat domisili</td><td class="sep">:</td><td>${fill(c.alamat_domisili, "…………………………………………")}</td></tr>
-            <tr><td class="lbl">Nomor telepon</td><td class="sep">:</td><td>${fill(e.no_wa, "…………………………………………")}</td></tr>
+            <tr><td class="lbl">Nomor telepon</td><td class="sep">:</td><td>${fill(e.nomor_wa || e.no_wa || e.no_hp || e.telepon || c.no_telp, "…………………………………………")}</td></tr>
           </table>
           <p class="pkwt-p">
             dalam hal ini bertindak untuk dan atas nama diri sendiri, selanjutnya disebut <strong>PIHAK KEDUA</strong>.
