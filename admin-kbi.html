@@ -1428,24 +1428,24 @@
                         </div>
                         <div class="form-group">
                             <label>Nama Pihak Pertama (Perwakilan PT)</label>
-                            <input type="text" id="admPkwtP1Nama" placeholder="Nama Direktur / HRD">
+                            <input type="text" id="admPkwtP1Nama" value="Ir. Jonara Aprilano Harefa" placeholder="Ir. Jonara Aprilano Harefa">
                         </div>
                         <div class="form-group">
                             <label>Jabatan Pihak Pertama</label>
-                            <input type="text" id="admPkwtP1Jabatan" placeholder="Direktur / HRD">
+                            <input type="text" id="admPkwtP1Jabatan" value="Direktur" placeholder="Direktur">
                         </div>
                         <div class="form-group">
                             <label>Dasar PKWT (Pasal 2 Ayat 1)</label>
-                            <select id="admPkwtDasar">
+                            <select id="admPkwtDasar" onchange="toggleAdmPkwtDasarLain()">
                                 <option value="waktu_singkat">Selesai dalam waktu tidak terlalu lama</option>
                                 <option value="musiman">Bersifat musiman / peningkatan volume</option>
                                 <option value="produk_baru">Produk baru / kegiatan baru / penjajakan</option>
                                 <option value="tidak_tetap">Jenis &amp; sifat tidak tetap (lainnya)</option>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label>Keterangan Dasar Lainnya (bila opsi 4)</label>
-                            <input type="text" id="admPkwtDasarLain" placeholder="Opsional...">
+                        <div class="form-group" id="admPkwtDasarLainWrap" style="display: none;">
+                            <label>Keterangan Dasar Lainnya (Khusus Opsi 4)</label>
+                            <input type="text" id="admPkwtDasarLain" placeholder="Tuliskan sifat pekerjaan tidak tetap...">
                         </div>
                         <div class="form-group">
                             <label>Durasi Kontrak (Bulan, maks 60)</label>
@@ -1460,12 +1460,25 @@
                             <input type="date" id="admPkwtTglSelesai">
                         </div>
                         <div class="form-group">
-                            <label>Atasan Langsung</label>
-                            <input type="text" id="admPkwtAtasan" placeholder="Contoh: Head of Office / Kepala Gudang">
+                            <label>Atasan Langsung (Pimpinan Pelaporan)</label>
+                            <select id="admPkwtAtasan">
+                                <option value="Direktur (Ir. Jonara Aprilano Harefa)">Direktur (Ir. Jonara Aprilano Harefa)</option>
+                                <option value="Head of Office (Andi Setiandi)">Head of Office (Andi Setiandi)</option>
+                                <option value="Kepala Gudang (Cahyo Adi Trisnanto)">Kepala Gudang (Cahyo Adi Trisnanto)</option>
+                                <option value="Koordinator Logistik">Koordinator Logistik</option>
+                                <option value="Koordinator Armada">Koordinator Armada</option>
+                            </select>
                         </div>
                         <div class="form-group">
                             <label>Tempat Kerja</label>
-                            <input type="text" id="admPkwtTempatKerja" placeholder="Kantor & Gudang Pusat">
+                            <select id="admPkwtTempatKerja">
+                                <option value="Kantor Pusat">Kantor Pusat</option>
+                                <option value="Gudang Pusat">Gudang Pusat</option>
+                                <option value="Kantor &amp; Gudang Pusat">Kantor &amp; Gudang Pusat</option>
+                                <option value="Gudang &amp; Area Pengiriman (Lapangan)">Gudang &amp; Area Pengiriman (Lapangan)</option>
+                                <option value="Area Penjualan / Lapangan (Sales)">Area Penjualan / Lapangan (Sales)</option>
+                                <option value="Kantor, Gudang &amp; Area Penugasan">Kantor, Gudang &amp; Area Penugasan</option>
+                            </select>
                         </div>
                         <div class="form-group">
                             <label>Tanggal Pembayaran Upah / Bulan</label>
@@ -1477,7 +1490,7 @@
                         </div>
                         <div class="form-group">
                             <label>Keterangan Tunjangan Tetap</label>
-                            <input type="text" id="admPkwtTunjTetapKet" placeholder="Contoh: Tunjangan Jabatan">
+                            <input type="text" id="admPkwtTunjTetapKet" placeholder="Contoh: Tunjangan Jabatan (kosongkan jika tidak ada)">
                         </div>
                         <div class="form-group">
                             <label>Tunjangan Tidak Tetap (Rp)</label>
@@ -1485,7 +1498,7 @@
                         </div>
                         <div class="form-group">
                             <label>Ket. Tunjangan Tidak Tetap</label>
-                            <input type="text" id="admPkwtTunjTdkTetapKet" placeholder="Uang Makan / Transport">
+                            <input type="text" id="admPkwtTunjTdkTetapKet" placeholder="Kosongkan jika tidak ada">
                         </div>
                         <div class="form-group">
                             <label>Role Sistem ERP (Lampiran I)</label>
@@ -1551,8 +1564,8 @@
     <script>window.__ADMIN_PAGE_SCOPE__ = "PT. Kola Borasi Indonesia";</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="pkwt-template.js?v=20261215_PKWT2"></script>
-    <script src="admin.js?v=20261215_PKWT4"></script>
+    <script src="pkwt-template.js?v=20261215_PKWT5"></script>
+    <script src="admin.js?v=20261215_PKWT5"></script>
     <script>
         // Initialize Lucide Icons
         lucide.createIcons();

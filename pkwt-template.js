@@ -197,6 +197,9 @@
         ? `<span class="pkwt-filled">${esc(String(val).trim())}</span>`
         : `<span class="pkwt-blank">${dots}</span>`;
 
+    const pihak1Nama = (c.pihak_pertama_nama && c.pihak_pertama_nama.trim()) ? c.pihak_pertama_nama.trim() : "Ir. Jonara Aprilano Harefa";
+    const pihak1Jabatan = (c.pihak_pertama_jabatan && c.pihak_pertama_jabatan.trim()) ? c.pihak_pertama_jabatan.trim() : "Direktur";
+
     const nomorDisplay = c.nomor_pkwt && c.nomor_pkwt.trim()
       ? `<span class="pkwt-filled">${esc(c.nomor_pkwt.trim())}</span>`
       : `……… /PKWT/KBI/ ……… /20……`;
@@ -295,8 +298,8 @@
           </p>
 
           <table class="pkwt-id-table">
-            <tr><td class="lbl">Nama</td><td class="sep">:</td><td>${fill(c.pihak_pertama_nama, "…………………………………………")}</td></tr>
-            <tr><td class="lbl">Jabatan</td><td class="sep">:</td><td>${fill(c.pihak_pertama_jabatan, "…………………………………………")}</td></tr>
+            <tr><td class="lbl">Nama</td><td class="sep">:</td><td>${fill(pihak1Nama, "…………………………………………")}</td></tr>
+            <tr><td class="lbl">Jabatan</td><td class="sep">:</td><td>${fill(pihak1Jabatan, "…………………………………………")}</td></tr>
             <tr><td class="lbl">Alamat</td><td class="sep">:</td><td>Jl. Arjuna IV, Green Kartika Residence Blok EE No. 2, Cibinong, Kab. Bogor, Jawa Barat 16911</td></tr>
           </table>
           <p class="pkwt-p">
@@ -519,8 +522,8 @@
               <div class="pkwt-sign-party">PIHAK PERTAMA</div>
               <div class="pkwt-sign-org">PT. Kola Borasi Indonesia</div>
               <div class="pkwt-meterai">Meterai Rp10.000</div>
-              <div class="pkwt-sign-line">( ${fill(c.pihak_pertama_nama, "…………………………………………")} )</div>
-              <div class="pkwt-sign-role">Jabatan: ${fill(c.pihak_pertama_jabatan, "………………………")}</div>
+              <div class="pkwt-sign-line">( ${fill(pihak1Nama, "…………………………………………")} )</div>
+              <div class="pkwt-sign-role">Jabatan: ${fill(pihak1Jabatan, "………………………")}</div>
             </div>
             <div class="pkwt-sign-col">
               <div class="pkwt-sign-party">PIHAK KEDUA</div>
