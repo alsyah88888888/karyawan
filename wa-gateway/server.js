@@ -215,10 +215,19 @@ app.post("/send", checkAuth, async (req, res) => {
       if (!isReady || !sock) {
         throw new Error("WhatsApp terputus saat pesan dalam antrean");
       }
+      // Resolve JID resmi dari WhatsApp untuk mencegah error Baileys "bad-request"
+      let finalJid = parsedTarget.jid;
+      try {
+        const [check] = await sock.onWhatsApp(parsedTarget.normalized);
+        if (check?.exists && check?.jid) {
+          finalJid = check.jid;
+        }
+      } catch (_) {}
+
       if (imageUrl) {
-        await sock.sendMessage(parsedTarget.jid, { image: { url: imageUrl }, caption: message });
+        await sock.sendMessage(finalJid, { image: { url: imageUrl }, caption: message });
       } else {
-        await sock.sendMessage(parsedTarget.jid, { text: message });
+        await sock.sendMessage(finalJid, { text: message });
       }
     });
     res.json({ ok: true, target: parsedTarget.normalized });

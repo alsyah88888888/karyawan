@@ -5310,6 +5310,29 @@ async function hapusLeaveRequest(leaveId) {
   }
 }
 
+const LEAVE_NOTIFY_WA_NUMBER = "6281386175161";
+
+function buildLeaveWaMessage(lv) {
+  const emp = lv?.karyawan || {};
+  const perusahaan = emp.perusahaan || "PT. Kola Borasi Indonesia";
+  const fmt = (iso) => {
+    if (!iso) return "-";
+    const d = new Date(iso + "T00:00:00");
+    return isNaN(d.getTime()) ? iso : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  };
+  return (
+    `📋 *SURAT PENGAJUAN CUTI / IZIN*\n` +
+    `_${perusahaan}_\n\n` +
+    `👤 *Nama:* ${emp.nama || "-"}\n` +
+    `🆔 *NIK:* ${emp.nik || "-"}\n` +
+    `📌 *Jenis:* ${lv?.type || "-"}\n` +
+    `📅 *Periode:* ${fmt(lv?.start_date)} s/d ${fmt(lv?.end_date)}\n` +
+    `📝 *Alasan:* ${lv?.reason || "-"}\n` +
+    `🔖 *Status:* ${lv?.status || "PENDING"}\n\n` +
+    `_Dikirim dari HRIS ${perusahaan}_`
+  );
+}
+
 async function kirimCutiKeWaAdmin(leaveId) {
   showLoading(true);
   try {
@@ -5322,11 +5345,19 @@ async function kirimCutiKeWaAdmin(leaveId) {
       },
       body: JSON.stringify({ leaveRequestId: Number(leaveId), event: "resend_admin" }),
     });
-    const out = await res.json();
-    if (!res.ok || out.error) throw new Error(out.error || "Gagal mengirim WA");
-    showToast("Surat pengajuan cuti berhasil dikirim ke WA +6281386175161!", "success");
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out.error) throw new Error(out.error || `HTTP ${res.status}`);
+    showToast(`Surat pengajuan cuti berhasil dikirim otomatis ke WA +${LEAVE_NOTIFY_WA_NUMBER}!`, "success");
   } catch (e) {
-    showToast("Gagal mengirim ke WA: " + (e.message || e), "error");
+    console.warn("Gateway WA otomatis gagal, mengalihkan ke WhatsApp langsung:", e);
+    const lv = ALL_LEAVES.find((x) => String(x.id) === String(leaveId));
+    if (lv) {
+      const waUrl = `https://wa.me/${LEAVE_NOTIFY_WA_NUMBER}?text=${encodeURIComponent(buildLeaveWaMessage(lv))}`;
+      showToast("Gateway WA server sedang offline — membuka WhatsApp langsung ke +6281386175161...", "info");
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    } else {
+      showToast("Gagal mengirim ke WA: " + (e.message || e), "error");
+    }
   } finally {
     showLoading(false);
   }

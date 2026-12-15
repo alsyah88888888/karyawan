@@ -15,8 +15,9 @@ import { verifyAnyUser } from "../_shared/verifyAdmin.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const WA_GATEWAY_URL = Deno.env.get("WA_GATEWAY_URL")!;
-const WA_GATEWAY_SECRET = Deno.env.get("WA_GATEWAY_SECRET")!;
+const WA_GATEWAY_URL = Deno.env.get("WA_GATEWAY_URL") || "";
+const WA_GATEWAY_SECRET = Deno.env.get("WA_GATEWAY_SECRET") || "";
+const FONNTE_TOKEN = Deno.env.get("FONNTE_TOKEN") || "";
 const ADMIN_NOTIFY_PHONE = Deno.env.get("ADMIN_NOTIFY_PHONE") || "6281386175161";
 
 function getAdminLinkForCompany(perusahaan?: string | null) {
@@ -43,7 +44,10 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
-async function kirimWA(target: string, message: string) {
+async function kirimViaGateway(target: string, message: string) {
+  if (!WA_GATEWAY_URL || !WA_GATEWAY_SECRET) {
+    throw new Error("WA_GATEWAY_URL / WA_GATEWAY_SECRET belum dikonfigurasi");
+  }
   const res = await fetch(`${WA_GATEWAY_URL}/send`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-gateway-secret": WA_GATEWAY_SECRET },
@@ -57,7 +61,54 @@ async function kirimWA(target: string, message: string) {
   } catch {
     throw new Error(`Respons non-JSON dari wa-gateway (HTTP ${res.status})`);
   }
-  if (!res.ok || j?.error) throw new Error(String(j?.error || "Gagal mengirim WA"));
+  if (!res.ok || j?.error) throw new Error(String(j?.error || `HTTP ${res.status}`));
+}
+
+async function kirimViaFonnte(target: string, message: string) {
+  if (!FONNTE_TOKEN) {
+    throw new Error("FONNTE_TOKEN tidak tersedia");
+  }
+  const normalized = String(target).replace(/\D/g, "").replace(/^0/, "62");
+  const form = new URLSearchParams();
+  form.set("target", normalized);
+  form.set("message", message);
+  form.set("countryCode", "62");
+
+  const res = await fetch("https://api.fonnte.com/send", {
+    method: "POST",
+    headers: { Authorization: FONNTE_TOKEN },
+    body: form,
+    signal: AbortSignal.timeout(15000),
+  });
+  const raw = await res.text();
+  let j: Record<string, unknown> = {};
+  try {
+    j = JSON.parse(raw);
+  } catch {
+    throw new Error(`Respons non-JSON dari Fonnte (HTTP ${res.status})`);
+  }
+  if (!res.ok || j?.status === false) {
+    throw new Error(String(j?.reason || j?.detail || j?.error || `Fonnte HTTP ${res.status}`));
+  }
+}
+
+async function kirimWA(target: string, message: string): Promise<"wa-gateway" | "fonnte"> {
+  let gwErrMsg = "";
+  try {
+    await kirimViaGateway(target, message);
+    return "wa-gateway";
+  } catch (err) {
+    gwErrMsg = err instanceof Error ? err.message : String(err);
+    console.warn("[send-leave-notification] wa-gateway gagal, mencoba fallback Fonnte:", gwErrMsg);
+  }
+
+  try {
+    await kirimViaFonnte(target, message);
+    return "fonnte";
+  } catch (fonnteErr) {
+    const fMsg = fonnteErr instanceof Error ? fonnteErr.message : String(fonnteErr);
+    throw new Error(`wa-gateway: ${gwErrMsg} | fonnte: ${fMsg}`);
+  }
 }
 
 function fmtTgl(iso: string) {
@@ -164,7 +215,8 @@ Deno.serve(async (req) => {
         `Proses pengajuan di Dashboard Admin:\n${adminLink}\n\n` +
         `_Notifikasi otomatis - HRIS_`;
 
-      await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
+      const provider = await kirimWA(ADMIN_NOTIFY_PHONE, pesan);
+      return json({ ok: true, target: ADMIN_NOTIFY_PHONE, provider });
     } else {
       if (!isAuthorizedAdmin) return json({ error: "Hanya admin berwenang yang boleh mengirim notifikasi keputusan" }, 403);
       if (!karyawan?.nomor_wa) return json({ error: "Karyawan tidak punya nomor WA" }, 400);
@@ -174,10 +226,9 @@ Deno.serve(async (req) => {
         event === "approved"
           ? `✅ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) telah *DISETUJUI*.\nSisa cuti Anda sekarang: *${karyawan.sisa_cuti ?? 0} hari*.\n\n_Pesan otomatis - ${perusahaan}_`
           : `❌ Pengajuan *${lv.type}* Anda (${fmtTgl(lv.start_date)} s/d ${fmtTgl(lv.end_date)}) *DITOLAK*.${lv.rejection_reason ? `\nAlasan: ${lv.rejection_reason}` : ""}\nSilakan hubungi atasan untuk info lebih lanjut.\n\n_Pesan otomatis - ${perusahaan}_`;
-      await kirimWA(karyawan.nomor_wa, pesan);
+      const provider = await kirimWA(karyawan.nomor_wa, pesan);
+      return json({ ok: true, target: karyawan.nomor_wa, provider });
     }
-
-    return json({ ok: true, target: (event === "new_request" || event === "resend_admin") ? ADMIN_NOTIFY_PHONE : karyawan?.nomor_wa });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
   }

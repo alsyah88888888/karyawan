@@ -594,11 +594,28 @@ async function submitLeave() {
       console.warn("Gagal kirim notifikasi WA:", notifErr);
     }
 
-    alert(
-      waSent
-        ? "Pengajuan cuti berhasil dikirim & notifikasi WA otomatis sudah diteruskan ke HR/Pimpinan!"
-        : "Pengajuan cuti berhasil tersimpan di sistem! Menunggu persetujuan HR."
-    );
+    if (waSent) {
+      alert("Pengajuan cuti berhasil dikirim & surat cuti otomatis sudah diteruskan ke WA +6281386175161!");
+    } else {
+      const openDirect = confirm(
+        "Pengajuan cuti berhasil tersimpan di sistem! Server WA otomatis sedang dalam pemeliharaan.\n\nKlik OK untuk langsung mengirim surat cuti lewat aplikasi WhatsApp ke +6281386175161 sekarang."
+      );
+      if (openDirect) {
+        const perusahaan = CURRENT_USER?.perusahaan || "PT. Kola Borasi Indonesia";
+        const pesanWa =
+          `📋 *SURAT PENGAJUAN CUTI / IZIN*\n` +
+          `_${perusahaan}_\n\n` +
+          `👤 *Nama:* ${CURRENT_USER?.nama || "-"}\n` +
+          `🆔 *NIK:* ${CURRENT_USER?.nik || "-"}\n` +
+          `💼 *Jabatan / Divisi:* ${CURRENT_USER?.jabatan || "-"} / ${CURRENT_USER?.dept || "-"}\n` +
+          `📌 *Jenis:* ${type}\n` +
+          `📅 *Periode:* ${start} s/d ${end}\n` +
+          `📝 *Alasan:* ${reason}\n` +
+          `🔖 *Status:* PENDING\n\n` +
+          `_Dikirim dari Portal Karyawan ${perusahaan}_`;
+        window.open(`https://wa.me/6281386175161?text=${encodeURIComponent(pesanWa)}`, "_blank", "noopener,noreferrer");
+      }
+    }
     document.getElementById("leaveStart").value = "";
     document.getElementById("leaveEnd").value = "";
     document.getElementById("leaveReason").value = "";
