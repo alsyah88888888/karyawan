@@ -15,7 +15,7 @@
     <!-- Google Fonts: Outfit for Modern Look -->
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
     <!-- Main Admin Styles -->
-    <link rel="stylesheet" href="admin.css?v=20261215_RBAC1">
+    <link rel="stylesheet" href="admin.css?v=20261215_RBAC2">
     <!-- Lucide Icons for Clarity -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Chart.js for Visual Statistics -->
@@ -38,12 +38,12 @@
                 </div>
                 <div id="adminLoginScopeBadge" class="admin-login-scope-badge">MITRA BELANJA</div>
                 <h2 id="adminLoginTitle">Admin Mitra Belanja</h2>
-                <p id="adminLoginSubtitle">Khusus akun mbadmin atau superadmin.</p>
+                <p id="adminLoginSubtitle">Masuk menggunakan akun Admin Mitra Belanja.</p>
             </div>
             <form class="admin-login-form" onsubmit="event.preventDefault(); submitAdminPageLogin();">
                 <div class="login-field">
                     <label for="adminLoginUsername">Username Admin</label>
-                    <input type="text" id="adminLoginUsername" placeholder="mbadmin" autocomplete="username" required>
+                    <input type="text" id="adminLoginUsername" placeholder="Username Admin" autocomplete="username" required>
                 </div>
                 <div class="login-field">
                     <label for="adminLoginPassword">Password</label>
@@ -57,7 +57,6 @@
             </div>
             <div class="admin-login-footer">
                 <a id="adminBackToTerminal" href="/mb">← Kembali ke Absensi</a>
-                <a href="/admin" id="adminSwitchHoldingLink">Portal Holding</a>
             </div>
         </div>
     </div>
@@ -1384,7 +1383,7 @@
     <script>window.__ADMIN_PAGE_SCOPE__ = "Mitra Belanja";</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="admin.js?v=20261215_RBAC1"></script>
+    <script src="admin.js?v=20261215_RBAC2"></script>
     <script>
         // Initialize Lucide Icons
         lucide.createIcons();

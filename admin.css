@@ -1359,7 +1359,7 @@ tr:hover { background: #fbfcfe; }
     padding-top: 1rem;
     border-top: 1px solid #f1f5f9;
     display: flex;
-    justify-content: space-between;
+    justify-content: center;
     align-items: center;
     font-size: 0.8rem;
 }

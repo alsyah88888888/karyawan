@@ -283,7 +283,6 @@ function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
   const userInp = document.getElementById("adminLoginUsername");
   const submitBtn = document.getElementById("btnAdminLoginSubmit");
   const backLink = document.getElementById("adminBackToTerminal");
-  const holdingLink = document.getElementById("adminSwitchHoldingLink");
 
   let cfg = {
     logo: "logokoboi-icon.png",
@@ -292,10 +291,9 @@ function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
     badgeColor: "#4338ca",
     btnBg: "linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)",
     title: "Holding Admin Dashboard",
-    subtitle: "Masuk dengan akun Super Admin Holding (akses seluruh perusahaan).",
-    placeholder: "superadmin",
+    subtitle: "Khusus akses Super Admin Holding (seluruh perusahaan).",
+    placeholder: "Username Super Admin",
     terminalHref: "/kbi",
-    showHoldingLink: false,
   };
 
   if (ADMIN_PAGE_SCOPE === "PT. Kola Borasi Indonesia") {
@@ -306,10 +304,9 @@ function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
       badgeColor: "#4338ca",
       btnBg: "linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)",
       title: "Admin PT. Kola Borasi Indonesia",
-      subtitle: "Khusus akun kbiadmin atau superadmin.",
-      placeholder: "kbiadmin",
+      subtitle: "Masuk menggunakan akun Admin PT. Kola Borasi Indonesia.",
+      placeholder: "Username Admin",
       terminalHref: "/kbi",
-      showHoldingLink: true,
     };
   } else if (ADMIN_PAGE_SCOPE === "PT. Fortune Reef Zona") {
     cfg = {
@@ -319,10 +316,9 @@ function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
       badgeColor: "#0369a1",
       btnBg: "linear-gradient(135deg, #1e3a5f 0%, #0f294a 100%)",
       title: "Admin PT. Fortune Reef Zona",
-      subtitle: "Khusus akun frzadmin atau superadmin.",
-      placeholder: "frzadmin",
+      subtitle: "Masuk menggunakan akun Admin PT. Fortune Reef Zona.",
+      placeholder: "Username Admin",
       terminalHref: "/frz",
-      showHoldingLink: true,
     };
   } else if (ADMIN_PAGE_SCOPE === "Mitra Belanja") {
     cfg = {
@@ -332,10 +328,9 @@ function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
       badgeColor: "#15803d",
       btnBg: "linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%)",
       title: "Admin Mitra Belanja",
-      subtitle: "Khusus akun mbadmin atau superadmin.",
-      placeholder: "mbadmin",
+      subtitle: "Masuk menggunakan akun Admin Mitra Belanja.",
+      placeholder: "Username Admin",
       terminalHref: "/mb",
-      showHoldingLink: true,
     };
   }
 
@@ -350,7 +345,6 @@ function renderAdminLoginOverlay(errorMsg = "", redirectInfo = null) {
   if (userInp) userInp.placeholder = cfg.placeholder;
   if (submitBtn) submitBtn.style.background = cfg.btnBg;
   if (backLink) backLink.href = cfg.terminalHref;
-  if (holdingLink) holdingLink.style.display = cfg.showHoldingLink ? "inline" : "none";
 
   const errEl = document.getElementById("adminLoginError");
   if (errEl) {
@@ -410,6 +404,17 @@ async function submitAdminPageLogin() {
       ? "ALL"
       : (normalizeCompanyName(result.user?.company_access) || result.user?.company_access || "ALL");
 
+    // Halaman /admin (Holding) HANYA boleh diakses oleh super_admin!
+    if (ADMIN_PAGE_SCOPE === "ALL" && userRole !== "super_admin") {
+      renderAdminLoginOverlay(
+        `Akses ditolak! Halaman ini khusus untuk Super Admin.`,
+        userAccess !== "ALL"
+          ? { href: getAdminRouteForCompany(userAccess), label: `Masuk via Halaman Admin ${userAccess} →` }
+          : null
+      );
+      return;
+    }
+
     // Jika admin perusahaan login di halaman PT LAIN -> tolak dan arahkan ke halaman PT miliknya
     if (userRole !== "super_admin" && ADMIN_PAGE_SCOPE !== "ALL" && userAccess !== "ALL" && userAccess !== ADMIN_PAGE_SCOPE) {
       renderAdminLoginOverlay(
@@ -421,13 +426,6 @@ async function submitAdminPageLogin() {
 
     localStorage.setItem("hris_token", result.token);
     localStorage.setItem("hris_admin_user", JSON.stringify({ ...result.user, username }));
-
-    // Jika admin perusahaan login melalui /admin (Holding), arahkan ke halaman admin khusus PT-nya
-    if (userRole !== "super_admin" && ADMIN_PAGE_SCOPE === "ALL" && userAccess !== "ALL") {
-      localStorage.setItem("hris_active_company", userAccess);
-      window.location.href = getAdminRouteForCompany(userAccess);
-      return;
-    }
 
     // Super admin atau admin di halaman PT yang tepat -> langsung masuk dashboard
     if (ADMIN_PAGE_SCOPE !== "ALL") {
@@ -475,15 +473,20 @@ function checkAdminAuthOrRedirect() {
 
   // Isolasi Halaman per Role & Perusahaan:
   // - super_admin: boleh membuka SEMUA halaman (/admin, /admin-kbi, /admin-frz, /admin-mb)
-  // - admin perusahaan: hanya boleh membuka halaman perusahaannya sendiri
-  if (ADMIN_USER.role !== "super_admin" && ADMIN_USER.company_access !== "ALL") {
+  // - admin perusahaan: TIDAK BOLEH membuka /admin (Holding) ataupun halaman PT lain
+  if (ADMIN_USER.role !== "super_admin") {
     if (ADMIN_PAGE_SCOPE === "ALL") {
-      window.location.href = getAdminRouteForCompany(ADMIN_USER.company_access);
+      renderAdminLoginOverlay(
+        `Akses ditolak! Halaman Holding ini khusus untuk Super Admin.`,
+        ADMIN_USER.company_access !== "ALL"
+          ? { href: getAdminRouteForCompany(ADMIN_USER.company_access), label: `Buka Dashboard ${ADMIN_USER.company_access} →` }
+          : null
+      );
       return false;
     }
-    if (ADMIN_USER.company_access !== ADMIN_PAGE_SCOPE) {
+    if (ADMIN_USER.company_access !== "ALL" && ADMIN_USER.company_access !== ADMIN_PAGE_SCOPE) {
       renderAdminLoginOverlay(
-        `Anda sedang login sebagai ${ADMIN_USER.nama} (${ADMIN_USER.company_access}), tidak memiliki akses ke halaman admin ${ADMIN_PAGE_SCOPE}. Silakan masuk dengan akun yang sesuai atau kembali ke dashboard perusahaan Anda.`,
+        `Anda sedang login sebagai ${ADMIN_USER.nama} (${ADMIN_USER.company_access}), tidak memiliki akses ke halaman admin ${ADMIN_PAGE_SCOPE}.`,
         { href: getAdminRouteForCompany(ADMIN_USER.company_access), label: `Buka Dashboard ${ADMIN_USER.company_access} →` }
       );
       return false;
