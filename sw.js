@@ -1,4 +1,4 @@
-const CACHE_NAME = 'koboi-hris-v13'; // PKWT Director Signature + Role ERP Manajemen/Lain-lain + UI/UX Upgrade
+8617const CACHE_NAME = 'koboi-hris-v13'; // PKWT Director Signature + Role ERP Manajemen/Lain-lain + UI/UX Upgrade
 const LOCAL_ASSETS = [
   './',
   './index.html',
@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
         .then((networkRes) => {
           if (networkRes && networkRes.ok && !networkRes.redirected && networkRes.type !== 'opaqueredirect') {
             const clone = networkRes.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => { });
           }
           return networkRes;
         })
@@ -109,7 +109,7 @@ self.addEventListener('fetch', (event) => {
           (url.origin === self.location.origin || EXTERNAL_ASSETS.includes(req.url))
         ) {
           const clone = networkRes.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => { });
         }
         return networkRes;
       })
