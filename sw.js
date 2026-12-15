@@ -1,7 +1,9 @@
-const CACHE_NAME = 'koboi-hris-v8'; // Multi-brand logos & manifests (KBI, FRZ, Mitra Belanja)
+const CACHE_NAME = 'koboi-hris-v9'; // Multi-brand static entry pages (mb.html, frz.html) + OG previews
 const LOCAL_ASSETS = [
   './',
   './index.html',
+  './mb.html',
+  './frz.html',
   './employee.html',
   './style.css',
   './employee.css',

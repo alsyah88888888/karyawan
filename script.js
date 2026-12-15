@@ -68,6 +68,11 @@ function getLockedBrandKey() {
     try { localStorage.setItem("koboi_active_brand", ptParam); } catch (_) {}
     return ptParam;
   }
+  const initial = (typeof window !== "undefined" && window.__INITIAL_BRAND__) ? String(window.__INITIAL_BRAND__).toLowerCase() : "";
+  if (initial && BRAND_CONFIG[initial]) {
+    try { localStorage.setItem("koboi_active_brand", initial); } catch (_) {}
+    return initial;
+  }
   return null;
 }
 

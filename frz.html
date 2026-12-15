@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+    <!-- PWA / ADD TO HOME SCREEN ICONS (PT. FORTUNE REEF ZONA) -->
+    <link rel="manifest" href="manifest-frz.json">
+    <link rel="icon" type="image/png" href="logofrz-icon.png">
+    <link rel="apple-touch-icon" href="logofrz-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FRZ Absen">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#1e3a5f">
+
+    <!-- Open Graph / WhatsApp Link Preview (PT. FORTUNE REEF ZONA) -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="PT. Fortune Reef Zona - Terminal Absensi">
+    <meta property="og:description" content="Sistem Absensi & Portal Karyawan PT. Fortune Reef Zona">
+    <meta property="og:image" content="https://karyawan-rosy.vercel.app/logofrz-icon.png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
+
+    <title>PT. Fortune Reef Zona - Terminal Absensi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20260502_FINAL">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body>
+    <div class="terminal-container">
+        <div id="wifiStatus" class="wifi-badge checking">
+            Initializing System...
+        </div>
+
+        <div class="terminal-card">
+            <header>
+                <div class="logo-area">
+                    <img src="logofrz-icon.png" alt="FRZ Logo" id="terminalLogo" style="background:#ffffff; padding:6px; border-radius:16px;">
+                </div>
+                <h1 id="liveClock">00:00:00</h1>
+                <p id="liveDate" style="font-size: 0.85rem; color: var(--text-muted); margin-top: -5px; margin-bottom: 15px; font-weight: 500;"></p>
+                <p id="companyTitle" onclick="hiddenLogin()" style="cursor: default;">PT. FORTUNE REEF ZONA</p>
+            </header>
+
+            <div class="cam-box">
+                <video id="video" autoplay muted playsinline></video>
+                <canvas id="canvas" style="display: none;"></canvas>
+                <div class="scanner-line"></div>
+            </div>
+
+            <div class="input-box">
+                <select id="namaSelect">
+                    <option value="">-- Pilih Nama Anda --</option>
+                </select>
+
+                <div class="btn-group">
+                    <button id="btnMasuk" class="btn-m" onclick="prosesAbsen('MASUK')">
+                        <i data-lucide="log-in"></i> <span>MASUK</span>
+                    </button>
+                    <button id="btnPulang" class="btn-p" onclick="prosesAbsen('PULANG')">
+                        <i data-lucide="log-out"></i> <span>PULANG</span>
+                    </button>
+                </div>
+                <div class="btn-group" style="margin-top: 10px;">
+                    <button id="btnDinasMasuk" class="btn-d" onclick="prosesAbsen('DINAS LUAR')">
+                        MASUK (DINAS LUAR)
+                    </button>
+                    <button id="btnDinasPulang" class="btn-d" onclick="prosesAbsen('PULANG DINAS')">
+                        PULANG (DINAS LUAR)
+                    </button>
+                </div>
+
+                <div style="margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px; text-align: center;">
+                    <a id="portalLink" href="employee.html?pt=frz"
+                        style="text-decoration: none; color: var(--text-muted); font-size: 0.85rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s;"
+                        onmouseover="this.style.color='var(--primary)'"
+                        onmouseout="this.style.color='var(--text-muted)'">
+                        BUKA PORTAL KARYAWAN (CUTI & SLIP GAJI) →
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal-box">
+            <div id="modalIcon" class="modal-icon">!</div>
+            <h3 id="modalTitle">Konfirmasi</h3>
+            <p id="modalMessage">Silakan masukkan data yang diperlukan.</p>
+            <div id="modalInputContainer" class="modal-input-container">
+                <input type="password" id="modalInput" class="modal-input" placeholder="...">
+            </div>
+            <div class="modal-footer">
+                <button id="modalCancelBtn" class="btn-cancel" onclick="closeModal()">Batal</button>
+                <button id="modalConfirmBtn" class="btn-confirm">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>window.__INITIAL_BRAND__ = "frz";</script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="script.js?v=20261215_MULTIBRAND2"></script>
+
+    <script>
+        let deferredPrompt;
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW failed', err));
+            });
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (document.getElementById('pwaInstallBtn')) return;
+            const installBtn = document.createElement('div');
+            installBtn.id = 'pwaInstallBtn';
+            installBtn.innerHTML = `
+          <div style="position:fixed; bottom:20px; left:20px; right:20px; background:#1e3a5f; color:white; padding:15px; border-radius:15px; display:flex; align-items:center; justify-content:space-between; gap:10px; z-index:900; box-shadow:0 10px 30px rgba(0,0,0,0.5); animation:slideUp 0.5s ease;">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <img src="logofrz-icon.png" style="width:40px; height:40px; border-radius:10px; background:#fff;">
+              <div>
+                <div style="font-weight:800; font-size:0.9rem;">Instal Aplikasi FRZ</div>
+                <div style="font-size:0.7rem; opacity:0.85;">Akses lebih cepat & stabil</div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button onclick="triggerPwaInstall()" style="background:white; color:#1e3a5f; border:none; padding:8px 15px; border-radius:10px; font-weight:800; font-size:0.8rem; cursor:pointer;">INSTAL</button>
+              <button onclick="document.getElementById('pwaInstallBtn')?.remove()" aria-label="Tutup" style="background:rgba(255,255,255,0.2); color:white; border:none; width:30px; height:30px; border-radius:8px; font-weight:800; cursor:pointer;">×</button>
+            </div>
+          </div>`;
+            document.body.appendChild(installBtn);
+        });
+        function triggerPwaInstall() {
+            document.getElementById('pwaInstallBtn')?.remove();
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+        }
+        window.addEventListener('appinstalled', () => { document.getElementById('pwaInstallBtn')?.remove(); });
+    </script>
+</body>
+
+</html>
