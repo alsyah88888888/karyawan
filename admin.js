@@ -468,7 +468,8 @@ function checkAdminAuthOrRedirect() {
     ...storedAdmin,
     nama: claims.nama || storedAdmin.nama || "Admin",
     role: claims.app_role,
-    company_access: rawAccess
+    company_access: rawAccess,
+    can_ceo_access: Boolean(claims.app_role === "super_admin" || claims.can_ceo_access || storedAdmin.can_ceo_access)
   };
 
   // Isolasi Halaman per Role & Perusahaan:
@@ -616,7 +617,7 @@ async function renderAdminAccounts() {
 
   let { data, error } = await supabaseClient
     .from("admin_accounts")
-    .select("id, username, nama, role, company_access, is_active, last_login_at")
+    .select("id, username, nama, role, company_access, can_ceo_access, is_active, last_login_at")
     .order("id", { ascending: true });
 
   if (error) {
@@ -635,20 +636,49 @@ async function renderAdminAccounts() {
     <tr>
       <td>${escapeHtml(a.username)}</td>
       <td>${escapeHtml(a.nama)}</td>
-      <td><span class="badge">${a.role === "super_admin" ? "SUPER ADMIN" : "ADMIN"}</span></td>
+      <td>
+        <span class="badge">${a.role === "super_admin" ? "SUPER ADMIN" : "ADMIN"}</span>
+        ${a.role !== "super_admin" && a.can_ceo_access ? '<span class="badge" style="background:#fef3c7; color:#92400e; margin-left:4px;">CEO ACCESS</span>' : ""}
+      </td>
       <td><span class="badge" style="background:#eef2ff; color:#4f46e5; font-weight:700;">${a.company_access || "ALL"}</span></td>
       <td>${a.is_active ? '<span style="color:var(--success); font-weight:700;">Aktif</span>' : '<span style="color:var(--danger); font-weight:700;">Nonaktif</span>'}</td>
       <td>${a.last_login_at ? new Date(a.last_login_at).toLocaleString("id-ID") : "-"}</td>
       <td>
-        <button class="btn btn-outline btn-small" onclick="toggleAdminActive(${a.id}, ${!a.is_active})">
-          ${a.is_active ? "Nonaktifkan" : "Aktifkan"}
-        </button>
-        <button class="btn btn-outline btn-small" onclick="changeAdminPassword(${a.id}, '${escapeHtml(a.username)}')">
-          Ganti Password
-        </button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${a.role !== "super_admin" ? `
+            <button class="btn btn-outline btn-small" style="${a.can_ceo_access ? "border-color:#f59e0b; color:#b45309; background:#fffbeb;" : ""}" onclick="toggleAdminCeoAccess(${a.id}, ${!a.can_ceo_access}, '${escapeHtml(a.username)}')">
+              ${a.can_ceo_access ? "Cabut CEO Access" : "Beri CEO Access"}
+            </button>
+          ` : ""}
+          <button class="btn btn-outline btn-small" onclick="toggleAdminActive(${a.id}, ${!a.is_active})">
+            ${a.is_active ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+          <button class="btn btn-outline btn-small" onclick="changeAdminPassword(${a.id}, '${escapeHtml(a.username)}')">
+            Ganti Password
+          </button>
+        </div>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--text-muted);">Belum ada akun admin lain.</td></tr>`;
+}
+
+async function toggleAdminCeoAccess(adminId, grantCeo, username) {
+  if (!confirm(`${grantCeo ? "Berikan" : "Cabut"} izin modul CEO Access untuk akun "${username}"?`)) return;
+  showLoading(true);
+  try {
+    const { error } = await supabaseClient
+      .from("admin_accounts")
+      .update({ can_ceo_access: grantCeo })
+      .eq("id", adminId);
+    if (error) throw error;
+    showToast(`CEO Access untuk ${username} berhasil ${grantCeo ? "diaktifkan" : "dicabut"}.`, "success");
+    logAudit("Ubah CEO Access Admin", `username=${username}, can_ceo_access=${grantCeo}`);
+    loadAdminAccounts();
+  } catch (err) {
+    showToast("Gagal memperbarui CEO Access: " + (err.message || err), "error");
+  } finally {
+    showLoading(false);
+  }
 }
 
 // module_key -> id link sidebar yang harus disembunyikan dari role "admin"
@@ -661,31 +691,48 @@ const MODULE_NAV_LINKS = {
 };
 
 let MODULE_SETTINGS_CACHE = [];
+let MY_ADMIN_PERMISSIONS = null;
 
 // Dipanggil sekali saat halaman dimuat (window.onload) - untuk role "admin"
-// sembunyikan link tab yang modulnya dimatikan Super Admin. super_admin
-// selalu lihat semua link, tidak pernah disembunyikan oleh setting ini.
+// sembunyikan link tab yang modulnya dimatikan Super Admin, sambil menghormati
+// izin khusus per akun (seperti can_ceo_access untuk kbiadmin).
 async function applyModuleVisibility() {
   if (!ADMIN_USER || ADMIN_USER.role === "super_admin") return;
 
+  // 1. Cek izin efektif real-time per akun lewat RPC get_my_admin_permissions()
+  try {
+    const { data: perms, error: permErr } = await supabaseClient.rpc("get_my_admin_permissions");
+    if (!permErr && perms && typeof perms === "object") {
+      MY_ADMIN_PERMISSIONS = perms;
+      if (perms.ceo_access) ADMIN_USER.can_ceo_access = true;
+    }
+  } catch (e) {
+    console.warn("Gagal memuat get_my_admin_permissions:", e);
+  }
+
+  // 2. Fallback ke admin_module_settings global bila RPC belum tersedia
   const { data, error } = await supabaseClient
     .from("admin_module_settings")
     .select("module_key, enabled_for_admin");
-  if (error) return;
+  if (!error && Array.isArray(data)) {
+    MODULE_SETTINGS_CACHE = data;
+  }
 
-  MODULE_SETTINGS_CACHE = data || [];
-  for (const row of MODULE_SETTINGS_CACHE) {
-    if (row.enabled_for_admin) continue;
-    const links = MODULE_NAV_LINKS[row.module_key] || [];
+  Object.entries(MODULE_NAV_LINKS).forEach(([moduleKey, links]) => {
+    const enabled = isModuleEnabledForCurrentAdmin(moduleKey);
     links.forEach((linkId) => {
       const el = document.getElementById(linkId);
-      if (el) el.style.display = "none";
+      if (el) el.style.display = enabled ? "" : "none";
     });
-  }
+  });
 }
 
 function isModuleEnabledForCurrentAdmin(moduleKey) {
   if (!ADMIN_USER || ADMIN_USER.role === "super_admin") return true;
+  if (MY_ADMIN_PERMISSIONS && typeof MY_ADMIN_PERMISSIONS[moduleKey] === "boolean") {
+    return MY_ADMIN_PERMISSIONS[moduleKey];
+  }
+  if (moduleKey === "ceo_access" && ADMIN_USER.can_ceo_access) return true;
   const row = MODULE_SETTINGS_CACHE.find((r) => r.module_key === moduleKey);
   return row ? row.enabled_for_admin : true;
 }

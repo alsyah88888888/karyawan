@@ -9,7 +9,7 @@
 // Deploy: supabase functions deploy login-admin --no-verify-jwt
 // Secret : sama dengan login-employee (JWT_PRIVATE_JWK, JWT_KID, JWT_ISSUER)
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import * as jose from "https://esm.sh/jose@5";
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
 
     const { data: acc } = await supabase
       .from("admin_accounts")
-      .select("id, username, nama, role, company_access, is_active, password_hash")
+      .select("id, username, nama, role, company_access, can_ceo_access, is_active, password_hash")
       .eq("username", username)
       .maybeSingle();
 
@@ -84,12 +84,14 @@ Deno.serve(async (req) => {
     // aplikasi kita ("admin"/"super_admin" bukan Postgres role sungguhan,
     // makanya dipakai nama klaim "app_role" yang bebas kita definisikan
     // sendiri dan dibaca RLS via auth.jwt()->>'app_role'.
+    const canCeoAccess = acc.role === "super_admin" || acc.can_ceo_access === true;
     const privateKey = await jose.importJWK(JWT_PRIVATE_JWK, "RS256");
     const token = await new jose.SignJWT({
       app_role: acc.role, // 'admin' | 'super_admin'
       admin_id: acc.id,
       nama: acc.nama,
       company_access: acc.company_access || "ALL",
+      can_ceo_access: canCeoAccess,
     })
       .setProtectedHeader({ alg: "RS256", kid: JWT_KID })
       .setIssuedAt()
@@ -99,7 +101,16 @@ Deno.serve(async (req) => {
       .setExpirationTime("8h")
       .sign(privateKey);
 
-    return json({ token, user: { id: acc.id, nama: acc.nama, role: acc.role, company_access: acc.company_access || "ALL" } });
+    return json({
+      token,
+      user: {
+        id: acc.id,
+        nama: acc.nama,
+        role: acc.role,
+        company_access: acc.company_access || "ALL",
+        can_ceo_access: canCeoAccess,
+      },
+    });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
   }
